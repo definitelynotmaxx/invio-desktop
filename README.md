@@ -1,12 +1,8 @@
-<<<<<<< HEAD
-# invio-desktop
-A Full Desktop App for Invio
-=======
 # Invio Desktop
 
 ![Invio Desktop App Icon](build/icon-invio.png)
 
-**Invio Desktop** is a modern desktop client for self-hosted [Invio](https://github.com/NotMaxxDev/invio-desktop) instances. Designed with performance, usability, and a sleek user interface in mind, Invio Desktop brings your invoicing and customer management directly to your desktop.
+**Invio Desktop** is a modern desktop client for self-hosted [Invio](https://invio.dev) instances. Designed with performance, usability, and a sleek user interface in mind, Invio Desktop brings your invoicing and customer management directly to your desktop.
 
 ---
 
@@ -76,4 +72,3 @@ Your credentials and server connection settings are stored locally on your devic
 ## 📄 License
 
 This project is licensed under the [MIT License](LICENSE).
->>>>>>> 5743e2f (feat: apply new app icon across desktop client and add English README)
