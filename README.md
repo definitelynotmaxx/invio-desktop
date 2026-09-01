@@ -2,7 +2,20 @@
 
 ![Invio Desktop App Icon](build/icon-invio.png)
 
-**Invio Desktop** is a modern desktop client for self-hosted [Invio](https://invio.dev) instances. Designed with performance, usability, and a sleek user interface in mind, Invio Desktop brings your invoicing and customer management directly to your desktop.
+**Invio Desktop** is a modern desktop client for Windows designed for self-hosted [Invio](https://invio.dev) instances. Built for performance, usability, and a sleek user experience, Invio Desktop brings your invoicing and customer management directly to your Windows PC.
+
+---
+
+## 📥 Download for Windows
+
+Invio Desktop is built specifically for **Windows**. 
+
+To install the app, simply download the latest setup file:
+
+👉 **[Download Invio Desktop (.exe)](https://github.com/NotMaxxDev/invio-desktop/releases/latest)**
+
+1. Download the [`Invio-Desktop-Setup.exe`](https://github.com/NotMaxxDev/invio-desktop/releases/latest).
+2. Run the executable and follow the installer instructions.
 
 ---
 
@@ -27,7 +40,9 @@
 
 ---
 
-## 🚀 Getting Started
+## 💻 Development & Building
+
+If you want to build Invio Desktop from source or contribute to development:
 
 ### Prerequisites
 
@@ -53,7 +68,7 @@ Ensure you have Node.js (v18+ recommended) and `npm` installed on your machine.
 
 ---
 
-## 📦 Scripts & Building
+## 📦 Build Commands
 
 - `npm run dev`: Launch the desktop app in development mode with HMR.
 - `npm run build`: Compile and build the main, preload, and renderer packages.
