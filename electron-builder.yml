@@ -10,15 +10,18 @@ asarUnpack:
   - resources/**
 win:
   icon: build/icon.ico
+  requestedExecutionLevel: requireAdministrator
   target:
     - target: nsis
       arch:
         - x64
 nsis:
   oneClick: false
-  perMachine: false
+  perMachine: true
+  allowElevation: true
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Invio Desktop
+  runAfterFinish: true
   artifactName: ${productName}-${version}-Setup.${ext}
