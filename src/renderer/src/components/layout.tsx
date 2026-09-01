@@ -1,0 +1,93 @@
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { LayoutDashboard, FileText, Users, Settings, ChevronUp, Landmark } from 'lucide-react'
+import { displayName } from '@/store/configStore'
+import { useAuthStore } from '@/store/authStore'
+import { cn } from '@/lib/utils'
+import invioLogo from '@/assets/invio.png'
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/invoices', label: 'Rechnungen', icon: FileText },
+  { to: '/customers', label: 'Kunden', icon: Users },
+  { to: '/finances', label: 'Finanzen', icon: Landmark },
+  { to: '/settings', label: 'Einstellungen', icon: Settings }
+]
+
+export function AppLayout(): React.JSX.Element {
+  const authenticated = useAuthStore((s) => s.authenticated)
+  const navigate = useNavigate()
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background">
+      <aside className="flex w-56 shrink-0 flex-col border-r bg-sidebar">
+        <div className="flex items-center gap-3 border-b px-4 py-4">
+          <img
+            src={invioLogo}
+            alt="Invio"
+            className="h-9 w-9 shrink-0 rounded-lg object-contain shadow-sm"
+          />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold leading-tight">Invio Desktop</p>
+            <p className="truncate text-xs leading-tight text-muted-foreground">
+              Rechnungen &amp; Kunden
+            </p>
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                    : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+                )
+              }
+            >
+              <item.icon className="h-[18px] w-[18px] shrink-0" />
+              <span className="truncate">{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="border-t px-3 py-3">
+          <button
+            type="button"
+            onClick={() => navigate('/account')}
+            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-sidebar-accent/60"
+            title="Konto-Einstellungen"
+          >
+            <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+              {displayName()
+                .split(/\s+/)
+                .map((p) => p[0])
+                .slice(0, 2)
+                .join('')
+                .toUpperCase()}
+              <span
+                className={cn(
+                  'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-sidebar transition-colors',
+                  authenticated ? 'bg-emerald-500' : 'bg-muted-foreground/50'
+                )}
+              />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-left font-medium">
+              {displayName()}
+            </span>
+            <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
+        </div>
+      </aside>
+      <main className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-6xl px-6 py-6">
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  )
+}

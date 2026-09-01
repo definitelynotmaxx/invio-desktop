@@ -1,0 +1,187 @@
+import { useState } from 'react'
+import { CheckCircle2, Loader2, Plug, XCircle } from 'lucide-react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useConfigStore } from '@/store/configStore'
+import { useAuthStore } from '@/store/authStore'
+import { apiErrorMessage, loginWithCredentials, verifyTwoFactor } from '@/api'
+import invioLogo from '@/assets/invio.png'
+
+type TestState = 'idle' | 'testing' | 'success' | 'error' | '2fa'
+
+export function ConnectionForm({
+  initialConfig,
+  onConnected,
+  onCancel
+}: {
+  initialConfig?: { baseUrl?: string; username?: string } | null
+  onConnected?: () => void
+  onCancel?: () => void
+}): React.JSX.Element {
+  const save = useConfigStore((s) => s.save)
+  const setToken = useAuthStore((s) => s.setToken)
+
+  const [baseUrl, setBaseUrl] = useState(initialConfig?.baseUrl ?? '')
+  const [username, setUsername] = useState(initialConfig?.username ?? '')
+  const [password, setPassword] = useState('')
+  const [twoFactorToken, setTwoFactorToken] = useState('')
+  const [challengeToken, setChallengeToken] = useState<string | null>(null)
+  const [testState, setTestState] = useState<TestState>('idle')
+  const [error, setError] = useState<string | null>(null)
+
+  const testConnection = async (): Promise<void> => {
+    setError(null)
+    setTestState('testing')
+    try {
+      const result = await loginWithCredentials(baseUrl, username, password)
+      if (result.twoFactorRequired) {
+        setChallengeToken(result.twoFactorToken ?? null)
+        setTestState('2fa')
+        return
+      }
+      await save({ baseUrl, username, password })
+      setToken(result.token, result.expiresIn)
+      setTestState('success')
+      onConnected?.()
+    } catch (err) {
+      setTestState('error')
+      setError(apiErrorMessage(err))
+    }
+  }
+
+  const confirmTwoFactor = async (): Promise<void> => {
+    setError(null)
+    setTestState('testing')
+    try {
+      const result = await verifyTwoFactor(baseUrl, challengeToken!, twoFactorToken)
+      await save({ baseUrl, username, password })
+      setToken(result.token, result.expiresIn)
+      setTestState('success')
+      onConnected?.()
+    } catch (err) {
+      setTestState('2fa')
+      setError(apiErrorMessage(err))
+    }
+  }
+
+  const submit = (e: React.FormEvent): void => {
+    e.preventDefault()
+    if (!baseUrl.trim() || !username.trim() || !password) {
+      setError('Bitte URL, Benutzername und Passwort angeben.')
+      return
+    }
+    if (testState === '2fa') {
+      void confirmTwoFactor()
+    } else {
+      void testConnection()
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {testState === '2fa' ? (
+        <div className="grid gap-2">
+          <Label htmlFor="2fa-code">Bestätigungscode (TOTP)</Label>
+          <Input
+            id="2fa-code"
+            value={twoFactorToken}
+            onChange={(e) => setTwoFactorToken(e.target.value)}
+            placeholder="6-stelliger Code"
+            autoFocus
+            autoComplete="one-time-code"
+          />
+          <p className="text-xs text-muted-foreground">
+            Für diesen Benutzer ist Zwei-Faktor-Authentifizierung aktiviert.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-2">
+            <Label htmlFor="base-url">Invio-URL</Label>
+            <Input
+              id="base-url"
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)}
+              placeholder="https://invio.example.com"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="username">Benutzername</Label>
+            <Input
+              id="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="password">Passwort</Label>
+            <Input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+          </div>
+        </>
+      )}
+
+      {error && (
+        <p className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          {error}
+        </p>
+      )}
+
+      {testState === 'success' && (
+        <p className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          Verbindung erfolgreich – Zugangsdaten wurden gespeichert.
+        </p>
+      )}
+
+      <div className="flex items-center gap-2">
+        <Button type="submit" disabled={testState === 'testing'}>
+          {testState === 'testing' && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Plug className="h-4 w-4" />
+          {testState === '2fa' ? 'Bestätigen' : 'Verbindung testen & speichern'}
+        </Button>
+        {onCancel && (
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Abbrechen
+          </Button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+export function SetupPage(): React.JSX.Element {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6">
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <div className="mb-2 flex items-center gap-3">
+            <img src={invioLogo} alt="Invio Logo" className="h-10 w-10 rounded-xl object-contain shadow-md" />
+            <CardTitle className="text-2xl">Willkommen bei Invio Desktop</CardTitle>
+          </div>
+          <CardDescription>
+            Verbinden Sie sich mit Ihrer selbst gehosteten Invio-Instanz. Die Zugangsdaten werden
+            verschlüsselt auf diesem Gerät gespeichert.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ConnectionForm />
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

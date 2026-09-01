@@ -1,0 +1,207 @@
+import { useEffect, useState } from 'react'
+import { Loader2 } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { createCustomer, updateCustomer, apiErrorMessage } from '@/api'
+import type { Customer, CreateCustomerRequest } from '@/api/types'
+
+const EMPTY_FORM: CreateCustomerRequest = {
+  name: '',
+  contactName: '',
+  email: '',
+  phone: '',
+  address: '',
+  city: '',
+  postalCode: '',
+  countryCode: '',
+  taxId: ''
+}
+
+export function CustomerFormDialog({
+  open,
+  onOpenChange,
+  customer,
+  onSaved
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  customer?: Customer | null
+  onSaved: (customer: Customer) => void
+}): React.JSX.Element {
+  const [form, setForm] = useState<CreateCustomerRequest>(EMPTY_FORM)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      setForm(
+        customer
+          ? {
+              name: customer.name ?? '',
+              contactName: customer.contactName ?? '',
+              email: customer.email ?? '',
+              phone: customer.phone ?? '',
+              address: customer.address ?? '',
+              city: customer.city ?? '',
+              postalCode: customer.postalCode ?? '',
+              countryCode: customer.countryCode ?? '',
+              taxId: customer.taxId ?? ''
+            }
+          : EMPTY_FORM
+      )
+      setError(null)
+    }
+  }, [open, customer])
+
+  const set = <K extends keyof CreateCustomerRequest>(key: K, value: CreateCustomerRequest[K]): void =>
+    setForm((f) => ({ ...f, [key]: value }))
+
+  const submit = async (): Promise<void> => {
+    const name = form.name.trim()
+    if (!name) {
+      setError('Bitte einen Namen angeben.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const payload: CreateCustomerRequest = { ...form, name, countryCode: form.countryCode?.trim().toUpperCase() || undefined }
+      const saved = customer
+        ? await updateCustomer({ id: customer.id, ...payload })
+        : await createCustomer(payload)
+      onSaved(saved)
+      onOpenChange(false)
+    } catch (err) {
+      setError(apiErrorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{customer ? 'Kunden bearbeiten' : 'Neuen Kunden anlegen'}</DialogTitle>
+          <DialogDescription>
+            Die Stammdaten werden direkt in Invio gespeichert.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4 py-2">
+          <div className="grid gap-2">
+            <Label htmlFor="customer-name">
+              Name <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="customer-name"
+              value={form.name}
+              onChange={(e) => set('name', e.target.value)}
+              placeholder="z.B. Müller GmbH"
+              autoFocus
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="customer-contact">Ansprechpartner</Label>
+              <Input
+                id="customer-contact"
+                value={form.contactName ?? ''}
+                onChange={(e) => set('contactName', e.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="customer-email">E-Mail</Label>
+              <Input
+                id="customer-email"
+                type="email"
+                value={form.email ?? ''}
+                onChange={(e) => set('email', e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="customer-phone">Telefon</Label>
+              <Input
+                id="customer-phone"
+                value={form.phone ?? ''}
+                onChange={(e) => set('phone', e.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="customer-taxid">UID-Nummer</Label>
+              <Input
+                id="customer-taxid"
+                value={form.taxId ?? ''}
+                onChange={(e) => set('taxId', e.target.value)}
+                placeholder="z.B. ATU12345678"
+              />
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="customer-address">Adresse</Label>
+            <Input
+              id="customer-address"
+              value={form.address ?? ''}
+              onChange={(e) => set('address', e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="customer-postal">PLZ</Label>
+              <Input
+                id="customer-postal"
+                value={form.postalCode ?? ''}
+                onChange={(e) => set('postalCode', e.target.value)}
+              />
+            </div>
+            <div className="grid gap-2 col-span-2">
+              <Label htmlFor="customer-city">Ort</Label>
+              <Input
+                id="customer-city"
+                value={form.city ?? ''}
+                onChange={(e) => set('city', e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="customer-country">Ländercode (ISO 3166-1 alpha-2)</Label>
+            <Input
+              id="customer-country"
+              value={form.countryCode ?? ''}
+              onChange={(e) => set('countryCode', e.target.value)}
+              placeholder="z.B. DE, AT, CH"
+              maxLength={2}
+            />
+          </div>
+        </div>
+
+        {error && (
+          <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+            Abbrechen
+          </Button>
+          <Button onClick={submit} disabled={busy}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {customer ? 'Speichern' : 'Kunden anlegen'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
