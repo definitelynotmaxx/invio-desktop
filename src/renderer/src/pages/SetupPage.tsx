@@ -176,40 +176,37 @@ export function SetupPage(): React.JSX.Element {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <div className="flex items-center justify-between">
+      <Card className="w-full max-w-md shadow-lg">
+        <CardHeader className="space-y-3 pb-4">
+          <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-3">
               <img
                 src={invioLogo}
                 alt="Invio Logo"
-                className="h-10 w-10 rounded-xl object-contain shadow-md"
+                className="h-10 w-10 shrink-0 rounded-xl object-contain shadow-md"
               />
-              <CardTitle className="text-2xl">{t.setup.title}</CardTitle>
+              <CardTitle className="text-xl font-bold leading-tight">{t.setup.title}</CardTitle>
             </div>
-          </div>
-          <CardDescription className="pt-2">{t.setup.description}</CardDescription>
-          
-          <div className="mt-4 flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2">
-            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <Globe className="h-4 w-4 shrink-0" />
-              <span>{t.setup.languageLabel}</span>
-            </div>
+            
             <Select
               value={language}
               onValueChange={(val) => void setLanguage(val as Language)}
             >
-              <SelectTrigger className="h-8 w-32 text-xs">
+              <SelectTrigger className="h-8 w-28 text-xs font-medium">
+                <Globe className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="de">🇩🇪 Deutsch</SelectItem>
+              <SelectContent align="end">
                 <SelectItem value="en">🇬🇧 English</SelectItem>
+                <SelectItem value="de">🇩🇪 Deutsch</SelectItem>
               </SelectContent>
             </Select>
           </div>
+          <CardDescription className="text-xs text-muted-foreground">
+            {t.setup.description}
+          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-0">
           <ConnectionForm />
         </CardContent>
       </Card>

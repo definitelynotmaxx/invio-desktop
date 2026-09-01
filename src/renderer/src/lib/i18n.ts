@@ -462,7 +462,7 @@ export function useTranslation() {
   const language = useConfigStore((s) => s.language)
   const setLanguage = useConfigStore((s) => s.setLanguage)
 
-  const t = translations[language] || translations.de
+  const t = translations[language] || translations.en
 
   return { t, language, setLanguage }
 }

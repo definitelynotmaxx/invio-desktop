@@ -19,7 +19,7 @@ export const useConfigStore = create<ConfigState>()((set, get) => ({
   config: null,
   loaded: false,
   theme: 'system',
-  language: 'de',
+  language: 'en',
   accountName: '',
   load: async () => {
     const config = await window.api.config.get()
@@ -28,7 +28,7 @@ export const useConfigStore = create<ConfigState>()((set, get) => ({
       config,
       loaded: true,
       theme: config?.theme ?? 'system',
-      language: config?.language ?? storedLang ?? 'de',
+      language: config?.language ?? storedLang ?? 'en',
       accountName: config?.accountName ?? ''
     })
   },
@@ -59,7 +59,7 @@ export const useConfigStore = create<ConfigState>()((set, get) => ({
   },
   clear: async () => {
     await window.api.config.clear()
-    set({ config: null, theme: 'system', language: 'de', accountName: '' })
+    set({ config: null, theme: 'system', language: 'en', accountName: '' })
   }
 }))
 

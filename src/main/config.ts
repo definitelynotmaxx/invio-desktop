@@ -75,7 +75,7 @@ export async function saveConfig(
   const next: AppConfig = {
     baseUrl: config.baseUrl.trim().replace(/\/+$/, ''),
     username: config.username.trim(),
-    language: config.language ?? existing?.language ?? 'de'
+    language: config.language ?? existing?.language ?? 'en'
   }
   if (config.password !== undefined) {
     if (safeStorage.isEncryptionAvailable()) {
