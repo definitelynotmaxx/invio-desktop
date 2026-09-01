@@ -1,19 +1,10 @@
-const numberFormatterCache = new Map<string, Intl.NumberFormat>()
+import { useConfigStore } from '@/store/configStore'
 
-function numberFormatter(): Intl.NumberFormat {
-  let fmt = numberFormatterCache.get('default')
-  if (!fmt) {
-    fmt = new Intl.NumberFormat('de-DE', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    })
-    numberFormatterCache.set('default', fmt)
-  }
-  return fmt
+function getLocale(): string {
+  const lang = useConfigStore.getState().language
+  return lang === 'en' ? 'en-US' : 'de-DE'
 }
 
-/** Formatiert Beträge ohne Währungssymbol (z.B. "1.234,56"). */
-/** Normalisiert einen Währungscode auf einen gültigen ISO-4217-Code (z. B. "Euro" → "EUR"). */
 export function normalizeCurrencyCode(code?: string | null): string {
   const trimmed = (code ?? '').trim().toUpperCase()
   return /^[A-Z]{3}$/.test(trimmed) ? trimmed : 'EUR'
@@ -21,14 +12,19 @@ export function normalizeCurrencyCode(code?: string | null): string {
 
 export function formatMoney(value: number, _currency?: string): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—'
-  return numberFormatter().format(value)
+  const locale = getLocale()
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(value)
 }
 
 export function formatDate(value?: string | null): string {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const locale = getLocale()
+  return date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 export function toDateInputValue(value?: string | null): string {

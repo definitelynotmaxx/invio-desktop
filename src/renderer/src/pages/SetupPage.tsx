@@ -1,12 +1,20 @@
 import { useState } from 'react'
-import { CheckCircle2, Loader2, Plug, XCircle } from 'lucide-react'
+import { CheckCircle2, Globe, Loader2, Plug, XCircle } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { useConfigStore } from '@/store/configStore'
 import { useAuthStore } from '@/store/authStore'
 import { apiErrorMessage, loginWithCredentials, verifyTwoFactor } from '@/api'
+import { useTranslation, type Language } from '@/lib/i18n'
 import invioLogo from '@/assets/invio.png'
 
 type TestState = 'idle' | 'testing' | 'success' | 'error' | '2fa'
@@ -22,6 +30,7 @@ export function ConnectionForm({
 }): React.JSX.Element {
   const save = useConfigStore((s) => s.save)
   const setToken = useAuthStore((s) => s.setToken)
+  const { t, language } = useTranslation()
 
   const [baseUrl, setBaseUrl] = useState(initialConfig?.baseUrl ?? '')
   const [username, setUsername] = useState(initialConfig?.username ?? '')
@@ -41,7 +50,7 @@ export function ConnectionForm({
         setTestState('2fa')
         return
       }
-      await save({ baseUrl, username, password })
+      await save({ baseUrl, username, password, language })
       setToken(result.token, result.expiresIn)
       setTestState('success')
       onConnected?.()
@@ -56,7 +65,7 @@ export function ConnectionForm({
     setTestState('testing')
     try {
       const result = await verifyTwoFactor(baseUrl, challengeToken!, twoFactorToken)
-      await save({ baseUrl, username, password })
+      await save({ baseUrl, username, password, language })
       setToken(result.token, result.expiresIn)
       setTestState('success')
       onConnected?.()
@@ -69,7 +78,7 @@ export function ConnectionForm({
   const submit = (e: React.FormEvent): void => {
     e.preventDefault()
     if (!baseUrl.trim() || !username.trim() || !password) {
-      setError('Bitte URL, Benutzername und Passwort angeben.')
+      setError(t.setup.requiredError)
       return
     }
     if (testState === '2fa') {
@@ -83,28 +92,26 @@ export function ConnectionForm({
     <form onSubmit={submit} className="space-y-4">
       {testState === '2fa' ? (
         <div className="grid gap-2">
-          <Label htmlFor="2fa-code">Bestätigungscode (TOTP)</Label>
+          <Label htmlFor="2fa-code">{t.setup.totpLabel}</Label>
           <Input
             id="2fa-code"
             value={twoFactorToken}
             onChange={(e) => setTwoFactorToken(e.target.value)}
-            placeholder="6-stelliger Code"
+            placeholder={t.setup.totpPlaceholder}
             autoFocus
             autoComplete="one-time-code"
           />
-          <p className="text-xs text-muted-foreground">
-            Für diesen Benutzer ist Zwei-Faktor-Authentifizierung aktiviert.
-          </p>
+          <p className="text-xs text-muted-foreground">{t.setup.totpHint}</p>
         </div>
       ) : (
         <>
           <div className="grid gap-2">
-            <Label htmlFor="base-url">Invio-URL</Label>
+            <Label htmlFor="base-url">{t.setup.urlLabel}</Label>
             <Input
               id="base-url"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder="https://invio.example.com"
+              placeholder={t.setup.urlPlaceholder}
               inputMode="url"
               autoCapitalize="none"
               autoCorrect="off"
@@ -112,7 +119,7 @@ export function ConnectionForm({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="username">Benutzername</Label>
+            <Label htmlFor="username">{t.setup.usernameLabel}</Label>
             <Input
               id="username"
               value={username}
@@ -122,7 +129,7 @@ export function ConnectionForm({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="password">Passwort</Label>
+            <Label htmlFor="password">{t.setup.passwordLabel}</Label>
             <Input
               id="password"
               type="password"
@@ -144,7 +151,7 @@ export function ConnectionForm({
       {testState === 'success' && (
         <p className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
-          Verbindung erfolgreich – Zugangsdaten wurden gespeichert.
+          {t.setup.success}
         </p>
       )}
 
@@ -152,11 +159,11 @@ export function ConnectionForm({
         <Button type="submit" disabled={testState === 'testing'}>
           {testState === 'testing' && <Loader2 className="h-4 w-4 animate-spin" />}
           <Plug className="h-4 w-4" />
-          {testState === '2fa' ? 'Bestätigen' : 'Verbindung testen & speichern'}
+          {testState === '2fa' ? t.setup.submit2FA : t.setup.submit}
         </Button>
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel}>
-            Abbrechen
+            {t.common.cancel}
           </Button>
         )}
       </div>
@@ -165,18 +172,42 @@ export function ConnectionForm({
 }
 
 export function SetupPage(): React.JSX.Element {
+  const { t, language, setLanguage } = useTranslation()
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-6">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <div className="mb-2 flex items-center gap-3">
-            <img src={invioLogo} alt="Invio Logo" className="h-10 w-10 rounded-xl object-contain shadow-md" />
-            <CardTitle className="text-2xl">Willkommen bei Invio Desktop</CardTitle>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <img
+                src={invioLogo}
+                alt="Invio Logo"
+                className="h-10 w-10 rounded-xl object-contain shadow-md"
+              />
+              <CardTitle className="text-2xl">{t.setup.title}</CardTitle>
+            </div>
           </div>
-          <CardDescription>
-            Verbinden Sie sich mit Ihrer selbst gehosteten Invio-Instanz. Die Zugangsdaten werden
-            verschlüsselt auf diesem Gerät gespeichert.
-          </CardDescription>
+          <CardDescription className="pt-2">{t.setup.description}</CardDescription>
+          
+          <div className="mt-4 flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2">
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <Globe className="h-4 w-4 shrink-0" />
+              <span>{t.setup.languageLabel}</span>
+            </div>
+            <Select
+              value={language}
+              onValueChange={(val) => void setLanguage(val as Language)}
+            >
+              <SelectTrigger className="h-8 w-32 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="de">🇩🇪 Deutsch</SelectItem>
+                <SelectItem value="en">🇬🇧 English</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </CardHeader>
         <CardContent>
           <ConnectionForm />

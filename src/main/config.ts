@@ -23,6 +23,8 @@ export interface AppConfig {
   accountName?: string
   /** Farbthema: 'system' folgt dem Betriebssystem. */
   theme?: 'light' | 'dark' | 'system'
+  /** Spracheinstellung: 'de' | 'en' */
+  language?: 'de' | 'en'
 }
 
 export interface MailSettings {
@@ -67,11 +69,13 @@ function encryptSecret(value: string): string {
 }
 
 export async function saveConfig(
-  config: { baseUrl: string; username: string; password?: string }
+  config: { baseUrl: string; username: string; password?: string; language?: 'de' | 'en' }
 ): Promise<AppConfig> {
+  const existing = await loadConfig()
   const next: AppConfig = {
     baseUrl: config.baseUrl.trim().replace(/\/+$/, ''),
-    username: config.username.trim()
+    username: config.username.trim(),
+    language: config.language ?? existing?.language ?? 'de'
   }
   if (config.password !== undefined) {
     if (safeStorage.isEncryptionAvailable()) {
@@ -83,7 +87,6 @@ export async function saveConfig(
     }
   } else {
     // Preserve previously stored secret if none provided
-    const existing = await loadConfig()
     if (existing?.encryptedPassword) next.encryptedPassword = existing.encryptedPassword
     if (existing?.plainPassword) next.plainPassword = existing.plainPassword
   }
@@ -175,6 +178,7 @@ export async function saveInvoiceEmailMessage(message: string): Promise<void> {
 export async function saveAccountSettings(input: {
   accountName?: string
   theme?: 'light' | 'dark' | 'system'
+  language?: 'de' | 'en'
 }): Promise<void> {
   const existing = await loadConfig()
   const next: AppConfig = {
@@ -187,6 +191,9 @@ export async function saveAccountSettings(input: {
   }
   if (input.theme !== undefined) {
     next.theme = input.theme
+  }
+  if (input.language !== undefined) {
+    next.language = input.language
   }
   await writeFile(configPath(), JSON.stringify(next, null, 2), 'utf-8')
 }

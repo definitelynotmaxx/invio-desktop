@@ -1,15 +1,7 @@
 import { Badge } from '@/components/ui/badge'
 import type { InvoiceStatus } from '@/api/types'
 import { isOverdue } from '@/lib/format'
-
-export const STATUS_LABELS: Record<InvoiceStatus, string> = {
-  draft: 'Entwurf',
-  sent: 'Offen',
-  complete: 'Abgeschlossen',
-  paid: 'Bezahlt',
-  overdue: 'Überfällig',
-  voided: 'Storniert'
-}
+import { useTranslation } from '@/lib/i18n'
 
 export const STATUS_ORDER: InvoiceStatus[] = ['draft', 'sent', 'overdue', 'paid', 'complete', 'voided']
 
@@ -45,10 +37,20 @@ export function StatusBadge({
   dueDate?: string | null
   className?: string
 }): React.JSX.Element {
+  const { t } = useTranslation()
   const effective = effectiveStatus({ status, dueDate })
+  const labels: Record<InvoiceStatus, string> = {
+    draft: t.status.draft,
+    sent: t.status.sent,
+    complete: t.status.paid,
+    paid: t.status.paid,
+    overdue: t.status.overdue,
+    voided: t.status.cancelled
+  }
+
   return (
     <Badge variant={statusVariant(effective)} className={className}>
-      {STATUS_LABELS[effective]}
+      {labels[effective]}
     </Badge>
   )
 }

@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { downloadInvoicePdfSafe, apiErrorMessage } from '@/api'
+import { useTranslation } from '@/lib/i18n'
 
 export function EmailDialog({
   open,
@@ -29,8 +30,9 @@ export function EmailDialog({
   defaultTo?: string
   defaultSubject?: string
 }): React.JSX.Element {
+  const { t } = useTranslation()
   const [to, setTo] = useState(defaultTo ?? '')
-  const [subject, setSubject] = useState(defaultSubject ?? `Rechnung ${invoiceNumber ?? ''}`.trim())
+  const [subject, setSubject] = useState(defaultSubject ?? `Invoice ${invoiceNumber ?? ''}`.trim())
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -41,7 +43,7 @@ export function EmailDialog({
       .getInvoiceEmailMessage()
       .then((m) => setMessage(m))
       .catch(() => {
-        /* Standardtext bleibt leer */
+        /* Standardtext */
       })
   }, [open])
 
@@ -51,11 +53,11 @@ export function EmailDialog({
       .map((e) => e.trim())
       .filter((e) => e.includes('@'))
     if (recipients.length === 0) {
-      setError('Mindestens eine gültige Empfänger-E-Mail angeben.')
+      setError('Please provide at least one valid recipient email.')
       return
     }
     if (!subject.trim()) {
-      setError('Betreff darf nicht leer sein.')
+      setError('Subject cannot be empty.')
       return
     }
     setBusy(true)
@@ -69,20 +71,14 @@ export function EmailDialog({
         fileName = pdf.fileName
       } catch (pdfErr) {
         const pdfMsg = apiErrorMessage(pdfErr)
-        if (/Serverfehler \(500\)/.test(pdfMsg)) {
-          setError(
-            `Die Invio-Instanz konnte das PDF nicht erstellen. Häufig fehlt „WeasyPrint“ auf dem Server (siehe Servermeldung): ${pdfMsg}`
-          )
-        } else {
-          setError(`PDF konnte nicht geladen werden: ${pdfMsg}`)
-        }
+        setError(`Failed to load PDF: ${pdfMsg}`)
         return
       }
       const buffer = await blob.arrayBuffer()
       await window.api.mail.send({
         to: recipients,
         subject: subject.trim(),
-        text: message.trim() || 'Anbei die Rechnung.',
+        text: message.trim() || 'Attached is your invoice.',
         attachment: { filename: fileName, contentType: 'application/pdf', data: buffer }
       })
       onOpenChange(false)
@@ -90,11 +86,7 @@ export function EmailDialog({
       setMessage('')
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      setError(
-        msg.includes('nicht konfiguriert')
-          ? 'E-Mail-Versand ist nicht konfiguriert. Bitte in den Einstellungen den Mailserver festlegen.'
-          : msg
-      )
+      setError(msg)
     } finally {
       setBusy(false)
     }
@@ -104,22 +96,22 @@ export function EmailDialog({
     <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Rechnung per E-Mail senden</DialogTitle>
-          <DialogDescription>Die Rechnung wird als PDF-Anhang versendet.</DialogDescription>
+          <DialogTitle>{t.emailDialog.title}</DialogTitle>
+          <DialogDescription>{t.emailDialog.attachPdf}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="grid gap-2">
-            <Label htmlFor="email-to">Empfänger</Label>
+            <Label htmlFor="email-to">{t.emailDialog.recipientLabel}</Label>
             <Input
               id="email-to"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              placeholder="kunde@example.com"
+              placeholder="customer@example.com"
               type="email"
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="email-subject">Betreff</Label>
+            <Label htmlFor="email-subject">{t.emailDialog.subjectLabel}</Label>
             <Input
               id="email-subject"
               value={subject}
@@ -127,13 +119,12 @@ export function EmailDialog({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="email-message">Nachricht</Label>
+            <Label htmlFor="email-message">{t.emailDialog.messageLabel}</Label>
             <Textarea
               id="email-message"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               rows={8}
-              placeholder="Sehr geehrte Damen und Herren,…"
             />
           </div>
           {error && (
@@ -144,12 +135,12 @@ export function EmailDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
-            Abbrechen
+            {t.common.cancel}
           </Button>
           <Button onClick={send} disabled={busy}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             <Send className="h-4 w-4" />
-            Senden
+            {t.emailDialog.sendButton}
           </Button>
         </DialogFooter>
       </DialogContent>

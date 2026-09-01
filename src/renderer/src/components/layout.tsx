@@ -3,19 +3,21 @@ import { LayoutDashboard, FileText, Users, Settings, ChevronUp, Landmark } from 
 import { displayName } from '@/store/configStore'
 import { useAuthStore } from '@/store/authStore'
 import { cn } from '@/lib/utils'
+import { useTranslation } from '@/lib/i18n'
 import invioLogo from '@/assets/invio.png'
-
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/invoices', label: 'Rechnungen', icon: FileText },
-  { to: '/customers', label: 'Kunden', icon: Users },
-  { to: '/finances', label: 'Finanzen', icon: Landmark },
-  { to: '/settings', label: 'Einstellungen', icon: Settings }
-]
 
 export function AppLayout(): React.JSX.Element {
   const authenticated = useAuthStore((s) => s.authenticated)
   const navigate = useNavigate()
+  const { t } = useTranslation()
+
+  const navItems = [
+    { to: '/', label: t.nav.dashboard, icon: LayoutDashboard, end: true },
+    { to: '/invoices', label: t.nav.invoices, icon: FileText },
+    { to: '/customers', label: t.nav.customers, icon: Users },
+    { to: '/finances', label: t.nav.finances, icon: Landmark },
+    { to: '/settings', label: t.nav.settings, icon: Settings }
+  ]
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -29,13 +31,13 @@ export function AppLayout(): React.JSX.Element {
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold leading-tight">Invio Desktop</p>
             <p className="truncate text-xs leading-tight text-muted-foreground">
-              Rechnungen &amp; Kunden
+              {t.nav.subtitle}
             </p>
           </div>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -60,7 +62,7 @@ export function AppLayout(): React.JSX.Element {
             type="button"
             onClick={() => navigate('/account')}
             className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-sidebar-accent/60"
-            title="Konto-Einstellungen"
+            title={t.nav.account}
           >
             <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
               {displayName()

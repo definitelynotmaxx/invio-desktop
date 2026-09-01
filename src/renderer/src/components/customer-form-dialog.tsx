@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createCustomer, updateCustomer, apiErrorMessage } from '@/api'
 import type { Customer, CreateCustomerRequest } from '@/api/types'
+import { useTranslation } from '@/lib/i18n'
 
 const EMPTY_FORM: CreateCustomerRequest = {
   name: '',
@@ -37,6 +38,7 @@ export function CustomerFormDialog({
   customer?: Customer | null
   onSaved: (customer: Customer) => void
 }): React.JSX.Element {
+  const { t } = useTranslation()
   const [form, setForm] = useState<CreateCustomerRequest>(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -68,7 +70,7 @@ export function CustomerFormDialog({
   const submit = async (): Promise<void> => {
     const name = form.name.trim()
     if (!name) {
-      setError('Bitte einen Namen angeben.')
+      setError(t.setup.requiredError)
       return
     }
     setBusy(true)
@@ -91,28 +93,28 @@ export function CustomerFormDialog({
     <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
       <DialogContent className="max-h-[90vh] overflow-y-auto max-w-lg">
         <DialogHeader>
-          <DialogTitle>{customer ? 'Kunden bearbeiten' : 'Neuen Kunden anlegen'}</DialogTitle>
+          <DialogTitle>{customer ? t.customerForm.editTitle : t.customerForm.createTitle}</DialogTitle>
           <DialogDescription>
-            Die Stammdaten werden direkt in Invio gespeichert.
+            {t.customers.subtitle}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4 py-2">
           <div className="grid gap-2">
             <Label htmlFor="customer-name">
-              Name <span className="text-destructive">*</span>
+              {t.customerForm.nameLabel} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="customer-name"
               value={form.name}
               onChange={(e) => set('name', e.target.value)}
-              placeholder="z.B. Müller GmbH"
+              placeholder="e.g. Acme Corp"
               autoFocus
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="customer-contact">Ansprechpartner</Label>
+              <Label htmlFor="customer-contact">{t.customerForm.contactNameLabel}</Label>
               <Input
                 id="customer-contact"
                 value={form.contactName ?? ''}
@@ -120,7 +122,7 @@ export function CustomerFormDialog({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="customer-email">E-Mail</Label>
+              <Label htmlFor="customer-email">{t.customerForm.emailLabel}</Label>
               <Input
                 id="customer-email"
                 type="email"
@@ -131,7 +133,7 @@ export function CustomerFormDialog({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="customer-phone">Telefon</Label>
+              <Label htmlFor="customer-phone">{t.customerForm.phoneLabel}</Label>
               <Input
                 id="customer-phone"
                 value={form.phone ?? ''}
@@ -139,17 +141,17 @@ export function CustomerFormDialog({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="customer-taxid">UID-Nummer</Label>
+              <Label htmlFor="customer-taxid">{t.customerForm.vatIdLabel}</Label>
               <Input
                 id="customer-taxid"
                 value={form.taxId ?? ''}
                 onChange={(e) => set('taxId', e.target.value)}
-                placeholder="z.B. ATU12345678"
+                placeholder="e.g. US12345678"
               />
             </div>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="customer-address">Adresse</Label>
+            <Label htmlFor="customer-address">{t.customerForm.addressLabel}</Label>
             <Input
               id="customer-address"
               value={form.address ?? ''}
@@ -158,7 +160,7 @@ export function CustomerFormDialog({
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="customer-postal">PLZ</Label>
+              <Label htmlFor="customer-postal">{t.customerForm.zipLabel}</Label>
               <Input
                 id="customer-postal"
                 value={form.postalCode ?? ''}
@@ -166,7 +168,7 @@ export function CustomerFormDialog({
               />
             </div>
             <div className="grid gap-2 col-span-2">
-              <Label htmlFor="customer-city">Ort</Label>
+              <Label htmlFor="customer-city">{t.customerForm.cityLabel}</Label>
               <Input
                 id="customer-city"
                 value={form.city ?? ''}
@@ -175,12 +177,12 @@ export function CustomerFormDialog({
             </div>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="customer-country">Ländercode (ISO 3166-1 alpha-2)</Label>
+            <Label htmlFor="customer-country">{t.customerForm.countryLabel} (ISO 3166-1 alpha-2)</Label>
             <Input
               id="customer-country"
               value={form.countryCode ?? ''}
               onChange={(e) => set('countryCode', e.target.value)}
-              placeholder="z.B. DE, AT, CH"
+              placeholder="e.g. US, DE, GB"
               maxLength={2}
             />
           </div>
@@ -194,11 +196,11 @@ export function CustomerFormDialog({
 
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
-            Abbrechen
+            {t.common.cancel}
           </Button>
           <Button onClick={submit} disabled={busy}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            {customer ? 'Speichern' : 'Kunden anlegen'}
+            {customer ? t.common.save : t.customers.addCustomer}
           </Button>
         </DialogFooter>
       </DialogContent>

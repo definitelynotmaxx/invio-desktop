@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Loader2, Moon, Sun, Monitor, Save, XCircle } from 'lucide-react'
+import { CheckCircle2, Loader2, Moon, Sun, Monitor, Save, XCircle, Globe } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,16 +12,12 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useConfigStore } from '@/store/configStore'
-
-const THEME_OPTIONS = [
-  { value: 'light', label: 'Hell', icon: Sun },
-  { value: 'dark', label: 'Dunkel', icon: Moon },
-  { value: 'system', label: 'System (Automatisch)', icon: Monitor }
-]
+import { useTranslation, type Language } from '@/lib/i18n'
 
 export function AccountPage(): React.JSX.Element {
   const config = useConfigStore((s) => s.config)
   const saveAccountSettings = useConfigStore((s) => s.saveAccountSettings)
+  const { t, language, setLanguage } = useTranslation()
 
   const [accountName, setAccountName] = useState('')
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system')
@@ -29,6 +25,12 @@ export function AccountPage(): React.JSX.Element {
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle')
   const [message, setMessage] = useState<string | null>(null)
+
+  const themeOptions = [
+    { value: 'light', label: t.common.light, icon: Sun },
+    { value: 'dark', label: t.common.dark, icon: Moon },
+    { value: 'system', label: t.common.system, icon: Monitor }
+  ]
 
   useEffect(() => {
     let cancelled = false
@@ -53,9 +55,9 @@ export function AccountPage(): React.JSX.Element {
     setStatus('idle')
     setMessage(null)
     try {
-      await saveAccountSettings({ accountName, theme })
+      await saveAccountSettings({ accountName, theme, language })
       setStatus('success')
-      setMessage('Konto-Einstellungen gespeichert.')
+      setMessage(t.account.saveSuccess)
     } catch (err) {
       setStatus('error')
       setMessage(err instanceof Error ? err.message : String(err))
@@ -67,33 +69,59 @@ export function AccountPage(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Konto</h1>
-        <p className="text-sm text-muted-foreground">Einstellungen für dieses Konto auf diesem Gerät.</p>
+        <h1 className="text-2xl font-semibold">{t.account.title}</h1>
+        <p className="text-sm text-muted-foreground">{t.account.subtitle}</p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Anzeige</CardTitle>
+          <CardTitle className="text-base">{t.account.accountInfo}</CardTitle>
           <CardDescription>
-            Der Anzeigename erscheint in der Seitenleiste. Das Theme gilt für diese App.
+            {t.account.subtitle}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-2">
-            <Label htmlFor="account-name">Anzeigename</Label>
+            <Label htmlFor="account-name">{t.account.displayNameLabel}</Label>
             <Input
               id="account-name"
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
-              placeholder="z.B. Mein Betrieb"
+              placeholder="e.g. My Business"
               disabled={!loaded}
             />
             <p className="text-xs text-muted-foreground">
-              Anmeldename: {config?.username ?? '—'}
+              {t.setup.usernameLabel}: {config?.username ?? '—'}
             </p>
           </div>
+
           <div className="grid gap-2">
-            <Label htmlFor="account-theme">Farbthema</Label>
+            <Label htmlFor="account-language">{t.account.languageLabel}</Label>
+            <Select
+              value={language}
+              onValueChange={(v) => void setLanguage(v as Language)}
+              disabled={!loaded}
+            >
+              <SelectTrigger id="account-language" className="w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="de">
+                  <span className="flex items-center gap-2">
+                    <Globe className="h-4 w-4" /> 🇩🇪 {t.common.german}
+                  </span>
+                </SelectItem>
+                <SelectItem value="en">
+                  <span className="flex items-center gap-2">
+                    <Globe className="h-4 w-4" /> 🇬🇧 {t.common.english}
+                  </span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="account-theme">{t.account.themeLabel}</Label>
             <Select
               value={theme}
               onValueChange={(v) => setTheme(v as 'light' | 'dark' | 'system')}
@@ -103,7 +131,7 @@ export function AccountPage(): React.JSX.Element {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {THEME_OPTIONS.map((o) => (
+                {themeOptions.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
                     <span className="flex items-center gap-2">
                       <o.icon className="h-4 w-4" />
@@ -114,6 +142,7 @@ export function AccountPage(): React.JSX.Element {
               </SelectContent>
             </Select>
           </div>
+
           {status === 'success' && (
             <p className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="h-4 w-4" /> {message}
@@ -127,7 +156,7 @@ export function AccountPage(): React.JSX.Element {
           <Button onClick={save} disabled={saving || !loaded}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             <Save className="h-4 w-4" />
-            Speichern
+            {t.common.save}
           </Button>
         </CardContent>
       </Card>

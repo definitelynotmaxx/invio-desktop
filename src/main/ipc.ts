@@ -29,9 +29,12 @@ export function registerIpc(): void {
     }
   })
 
-  ipcMain.handle('config:save', async (_e, input: { baseUrl: string; username: string; password?: string }) => {
-    return saveConfig(input)
-  })
+  ipcMain.handle(
+    'config:save',
+    async (_e, input: { baseUrl: string; username: string; password?: string; language?: 'de' | 'en' }) => {
+      return saveConfig(input)
+    }
+  )
 
   ipcMain.handle('config:clear', async () => {
     await clearConfig()
@@ -79,13 +82,14 @@ export function registerIpc(): void {
     return {
       username: config?.username ?? '',
       accountName: config?.accountName ?? '',
-      theme: config?.theme ?? 'system'
+      theme: config?.theme ?? 'system',
+      language: config?.language ?? 'de'
     }
   })
 
   ipcMain.handle(
     'config:saveAccountSettings',
-    async (_e, input: { accountName?: string; theme?: 'light' | 'dark' | 'system' }) => {
+    async (_e, input: { accountName?: string; theme?: 'light' | 'dark' | 'system'; language?: 'de' | 'en' }) => {
       await saveAccountSettings(input)
       return { success: true }
     }

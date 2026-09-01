@@ -9,6 +9,7 @@ import { fetchInvoices } from '@/api'
 import type { Invoice } from '@/api/types'
 import { useAsync } from '@/lib/hooks'
 import { formatMoney, formatDate, isOverdue, isSameMonth } from '@/lib/format'
+import { useTranslation } from '@/lib/i18n'
 
 function KpiCard({
   title,
@@ -46,11 +47,12 @@ function KpiCard({
 }
 
 export function DashboardPage(): React.JSX.Element {
+  const { t, language } = useTranslation()
   const { data: invoices, loading, error, reload } = useAsync<Invoice[]>(fetchInvoices, [])
 
   if (loading) return <PageLoading />
   if (error) return <ErrorState message={error} onRetry={reload} />
-  if (!invoices) return <EmptyState title="Keine Daten" />
+  if (!invoices) return <EmptyState title={t.dashboard.noInvoices} />
 
   const open = invoices.filter((i) => i.status === 'sent' && !isOverdue(i))
   const overdue = invoices.filter((i) => isOverdue(i) || i.status === 'overdue')
@@ -65,51 +67,52 @@ export function DashboardPage(): React.JSX.Element {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 5)
 
+  const monthName = now.toLocaleDateString(language === 'en' ? 'en-US' : 'de-DE', { month: 'long' })
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Übersicht über Ihre Rechnungen.</p>
+        <h1 className="text-2xl font-semibold">{t.nav.dashboard}</h1>
+        <p className="text-sm text-muted-foreground">{t.dashboard.overview}</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <KpiCard
-          title="Offene Rechnungen"
+          title={t.dashboard.openInvoices}
           icon={<Clock className="h-4 w-4" />}
           value={`${open.length}`}
           sub={formatMoney(openSum, currency)}
         />
         <KpiCard
-          title="Überfällig"
+          title={t.status.overdue}
           icon={<AlertTriangle className="h-4 w-4" />}
           value={`${overdue.length}`}
           sub={formatMoney(overdueSum, currency)}
           accent="danger"
         />
         <KpiCard
-          title="Einnahmen diesen Monat"
+          title={t.finances.monthlyRevenue}
           icon={<TrendingUp className="h-4 w-4" />}
           value={formatMoney(revenueThisMonth, currency)}
-          sub={`bezahlt im ${now.toLocaleDateString('de-DE', { month: 'long' })} (Rechnungsdatum)`}
+          sub={`${t.status.paid} (${monthName})`}
           accent="success"
         />
       </div>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base">Letzte Rechnungen</CardTitle>
+          <CardTitle className="text-base">{t.dashboard.recentInvoices}</CardTitle>
           <Link
             to="/invoices"
             className="flex items-center gap-1 text-sm text-primary hover:underline"
           >
-            Alle anzeigen <ArrowRight className="h-4 w-4" />
+            {t.dashboard.viewAllInvoices} <ArrowRight className="h-4 w-4" />
           </Link>
         </CardHeader>
         <CardContent>
           {recent.length === 0 ? (
             <EmptyState
-              title="Noch keine Rechnungen"
-              description="Erstellen Sie Ihre erste Rechnung unter „Rechnungen“."
+              title={t.dashboard.noInvoices}
             />
           ) : (
             <div className="divide-y">
@@ -123,7 +126,7 @@ export function DashboardPage(): React.JSX.Element {
                     <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">
-                        {inv.invoiceNumber || 'Ohne Nummer'} · {inv.customer?.name ?? '—'}
+                        {inv.invoiceNumber || '—'} · {inv.customer?.name ?? '—'}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {formatDate(inv.issue_date ?? inv.issueDate)}

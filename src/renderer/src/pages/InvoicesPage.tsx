@@ -65,20 +65,11 @@ import type { Invoice, InvoiceStatus } from '@/api/types'
 import { baseUrl } from '@/store/configStore'
 import { useAsync, useDebouncedValue } from '@/lib/hooks'
 import { formatMoney, formatDate } from '@/lib/format'
+import { useTranslation } from '@/lib/i18n'
 import { toast } from 'sonner'
 
 type StatusFilter = 'all' | InvoiceStatus
 type SortKey = 'newest' | 'oldest' | 'amount-desc' | 'amount-asc' | 'due-date'
-
-const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
-  { value: 'all', label: 'Alle Status' },
-  { value: 'draft', label: 'Entwurf' },
-  { value: 'sent', label: 'Offen' },
-  { value: 'overdue', label: 'Überfällig' },
-  { value: 'paid', label: 'Bezahlt' },
-  { value: 'complete', label: 'Abgeschlossen' },
-  { value: 'voided', label: 'Storniert' }
-]
 
 function SortIcon({ sortKey, thisKey }: { sortKey: SortKey; thisKey: SortKey }): React.JSX.Element | null {
   if (sortKey !== thisKey) return <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
@@ -97,6 +88,8 @@ function StatusSubMenu({
   onChanged: () => void
 }): React.JSX.Element {
   const [busy, setBusy] = useState(false)
+  const { t } = useTranslation()
+
   const run = async (fn: () => Promise<unknown>, successMsg: string): Promise<void> => {
     setBusy(true)
     try {
@@ -110,7 +103,7 @@ function StatusSubMenu({
     }
   }
 
-  if (busy) return <DropdownMenuLabel>Wird aktualisiert…</DropdownMenuLabel>
+  if (busy) return <DropdownMenuLabel>{t.common.loading}</DropdownMenuLabel>
 
   if (invoice.status === 'draft') {
     return (
@@ -122,7 +115,7 @@ function StatusSubMenu({
               const published = await publishInvoice(invoice.id)
               const link = `${baseUrl().replace(/\/+$/, '')}/public/invoices/${published.shareToken}`
               await navigator.clipboard.writeText(link)
-              toast.success('Als E-Rechnung hochgeladen. Link in die Zwischenablage kopiert.')
+              toast.success('Share link copied to clipboard.')
               onChanged()
             } catch (err) {
               toast.error(apiErrorMessage(err))
@@ -131,7 +124,7 @@ function StatusSubMenu({
             }
           }}
         >
-          <Send className="h-4 w-4" /> Als E-Rechnung hochladen
+          <Send className="h-4 w-4" /> {t.invoiceForm.saveAndSend}
         </DropdownMenuItem>
       </>
     )
@@ -140,24 +133,25 @@ function StatusSubMenu({
     return (
       <>
         <DropdownMenuItem
-          onClick={() => run(() => updateInvoice({ id: invoice.id, status: 'paid' }), 'Als bezahlt markiert.')}
+          onClick={() => run(() => updateInvoice({ id: invoice.id, status: 'paid' }), 'Marked as paid.')}
         >
-          <CheckCircle2 className="h-4 w-4" /> Als bezahlt markieren
+          <CheckCircle2 className="h-4 w-4" /> {t.status.paid}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => run(() => unpublishInvoice(invoice.id), 'Zurück auf Entwurf.')}>
-          <RotateCcw className="h-4 w-4" /> Zurück auf Entwurf
+        <DropdownMenuItem onClick={() => run(() => unpublishInvoice(invoice.id), 'Reverted to draft.')}>
+          <RotateCcw className="h-4 w-4" /> {t.status.draft}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => run(() => voidInvoice(invoice.id), 'Rechnung storniert.')}>
-          <Ban className="h-4 w-4" /> Stornieren
+        <DropdownMenuItem onClick={() => run(() => voidInvoice(invoice.id), 'Invoice cancelled.')}>
+          <Ban className="h-4 w-4" /> {t.status.cancelled}
         </DropdownMenuItem>
       </>
     )
   }
-  return <DropdownMenuLabel>Keine Statusänderung möglich</DropdownMenuLabel>
+  return <DropdownMenuLabel>—</DropdownMenuLabel>
 }
 
 export function InvoicesPage(): React.JSX.Element {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { data: invoices, loading, error, reload } = useAsync<Invoice[]>(fetchInvoices, [])
 
   const [search, setSearch] = useState('')
@@ -169,6 +163,15 @@ export function InvoicesPage(): React.JSX.Element {
   const [deleting, setDeleting] = useState(false)
   const [emailTarget, setEmailTarget] = useState<Invoice | null>(null)
 
+  const statusOptions: Array<{ value: StatusFilter; label: string }> = [
+    { value: 'all', label: t.common.all },
+    { value: 'draft', label: t.status.draft },
+    { value: 'sent', label: t.status.sent },
+    { value: 'overdue', label: t.status.overdue },
+    { value: 'paid', label: t.status.paid },
+    { value: 'voided', label: t.status.cancelled }
+  ]
+
   const downloadPdf = async (invoice: Invoice): Promise<void> => {
     try {
       const { blob, fileName } = await downloadInvoicePdfSafe(invoice.id)
@@ -176,10 +179,10 @@ export function InvoicesPage(): React.JSX.Element {
       const result = await window.api.dialog.saveBuffer({
         defaultFileName: fileName,
         buffer,
-        filters: [{ name: 'PDF-Dateien', extensions: ['pdf'] }]
+        filters: [{ name: 'PDF Files', extensions: ['pdf'] }]
       })
       if (!result.canceled && result.filePath) {
-        toast.success('PDF gespeichert.')
+        toast.success('PDF saved successfully.')
       }
     } catch (err) {
       toast.error(apiErrorMessage(err))
@@ -191,7 +194,7 @@ export function InvoicesPage(): React.JSX.Element {
     setDeleting(true)
     try {
       await deleteInvoice(deleteTarget.id)
-      toast.success('Rechnung gelöscht.')
+      toast.success('Invoice deleted.')
       setDeleteTarget(null)
       reload()
     } catch (err) {
@@ -235,12 +238,12 @@ export function InvoicesPage(): React.JSX.Element {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Rechnungen</h1>
-          <p className="text-sm text-muted-foreground">{filtered.length} Rechnungen</p>
+          <h1 className="text-2xl font-semibold">{t.invoices.title}</h1>
+          <p className="text-sm text-muted-foreground">{filtered.length} {t.invoices.title}</p>
         </div>
         <Button onClick={() => navigate('/invoices/new')}>
           <Plus className="h-4 w-4" />
-          Neue Rechnung
+          {t.invoices.newInvoice}
         </Button>
       </div>
 
@@ -250,7 +253,7 @@ export function InvoicesPage(): React.JSX.Element {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Suche nach Nummer oder Kunde…"
+            placeholder={t.invoices.searchPlaceholder}
             className="pl-9"
           />
         </div>
@@ -260,7 +263,7 @@ export function InvoicesPage(): React.JSX.Element {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {STATUS_OPTIONS.map((o) => (
+              {statusOptions.map((o) => (
                 <SelectItem key={o.value} value={o.value}>
                   {o.label}
                 </SelectItem>
@@ -272,11 +275,11 @@ export function InvoicesPage(): React.JSX.Element {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="newest">Neueste zuerst</SelectItem>
-              <SelectItem value="oldest">Älteste zuerst</SelectItem>
-              <SelectItem value="amount-desc">Betrag (hoch → tief)</SelectItem>
-              <SelectItem value="amount-asc">Betrag (tief → hoch)</SelectItem>
-              <SelectItem value="due-date">Fälligkeitsdatum</SelectItem>
+              <SelectItem value="newest">Newest first</SelectItem>
+              <SelectItem value="oldest">Oldest first</SelectItem>
+              <SelectItem value="amount-desc">Amount (high → low)</SelectItem>
+              <SelectItem value="amount-asc">Amount (low → high)</SelectItem>
+              <SelectItem value="due-date">Due date</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -285,8 +288,7 @@ export function InvoicesPage(): React.JSX.Element {
       {filtered.length === 0 ? (
         <Card className="border">
           <EmptyState
-            title="Keine Rechnungen gefunden"
-            description="Passen Sie die Filter an oder erstellen Sie eine neue Rechnung."
+            title={t.invoices.noInvoices}
           />
         </Card>
       ) : (
@@ -294,16 +296,16 @@ export function InvoicesPage(): React.JSX.Element {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Nummer</TableHead>
-                <TableHead>Kunde</TableHead>
+                <TableHead>{t.invoices.invoiceNumber}</TableHead>
+                <TableHead>{t.invoices.customer}</TableHead>
                 <TableHead>
                   <span className="inline-flex items-center gap-1">
-                    Rechnungsdatum <SortIcon sortKey={sortKey} thisKey="oldest" />
+                    {t.invoices.date} <SortIcon sortKey={sortKey} thisKey="oldest" />
                   </span>
                 </TableHead>
-                <TableHead>Fällig am</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Betrag</TableHead>
+                <TableHead>{t.invoices.dueDate}</TableHead>
+                <TableHead>{t.common.status}</TableHead>
+                <TableHead className="text-right">{t.invoices.amount}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -312,7 +314,7 @@ export function InvoicesPage(): React.JSX.Element {
                 <TableRow key={inv.id}>
                   <TableCell className="font-medium">
                     <Link to={`/invoices/${inv.id}/edit`} className="hover:underline">
-                      {inv.invoiceNumber || 'Ohne Nummer'}
+                      {inv.invoiceNumber || '—'}
                     </Link>
                   </TableCell>
                   <TableCell>
@@ -339,23 +341,23 @@ export function InvoicesPage(): React.JSX.Element {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-56">
-                        <DropdownMenuLabel>{inv.invoiceNumber || 'Rechnung'}</DropdownMenuLabel>
+                        <DropdownMenuLabel>{inv.invoiceNumber || t.invoices.title}</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => navigate(`/invoices/${inv.id}/edit`)}>
-                          <Pencil className="h-4 w-4" /> Bearbeiten
+                          <Pencil className="h-4 w-4" /> {t.common.edit}
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => void downloadPdf(inv)}>
-                          <Download className="h-4 w-4" /> PDF herunterladen
+                          <Download className="h-4 w-4" /> Download PDF
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => navigate(`/print/${inv.id}`)}>
-                          <Printer className="h-4 w-4" /> Drucken
+                          <Printer className="h-4 w-4" /> {t.invoiceForm.print}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => {
                             setEmailTarget(inv)
                           }}
                         >
-                          <Mail className="h-4 w-4" /> Per E-Mail senden
+                          <Mail className="h-4 w-4" /> {t.invoiceForm.sendEmail}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <StatusSubMenu invoice={inv} onChanged={reload} />
@@ -364,21 +366,21 @@ export function InvoicesPage(): React.JSX.Element {
                           onClick={async () => {
                             try {
                               const copy = await duplicateInvoice(inv.id)
-                              toast.success('Duplikat als Entwurf erstellt.')
+                              toast.success('Duplicate created.')
                               navigate(`/invoices/${copy.id}/edit`)
                             } catch (err) {
                               toast.error(apiErrorMessage(err))
                             }
                           }}
                         >
-                          <Copy className="h-4 w-4" /> Duplizieren
+                          <Copy className="h-4 w-4" /> Duplicate
                         </DropdownMenuItem>
                         {inv.status === 'draft' && (
                           <DropdownMenuItem
                             className="text-destructive focus:text-destructive"
                             onClick={() => setDeleteTarget(inv)}
                           >
-                            <Trash2 className="h-4 w-4" /> Löschen
+                            <Trash2 className="h-4 w-4" /> {t.common.delete}
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
@@ -394,9 +396,9 @@ export function InvoicesPage(): React.JSX.Element {
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(v) => !v && setDeleteTarget(null)}
-        title="Rechnung löschen?"
-        description={`„${deleteTarget?.invoiceNumber ?? 'Rechnung'}“ wird dauerhaft gelöscht.`}
-        confirmLabel="Löschen"
+        title={t.invoiceForm.deleteConfirmTitle}
+        description={t.invoiceForm.deleteConfirmDesc}
+        confirmLabel={t.common.delete}
         loading={deleting}
         onConfirm={doDelete}
       />
@@ -408,7 +410,7 @@ export function InvoicesPage(): React.JSX.Element {
           onOpenChange={(v) => !v && setEmailTarget(null)}
           invoiceId={emailTarget.id}
           invoiceNumber={emailTarget.invoiceNumber}
-          defaultSubject={`Rechnung ${emailTarget.invoiceNumber ?? ''}`.trim()}
+          defaultSubject={`Invoice ${emailTarget.invoiceNumber ?? ''}`.trim()}
         />
       )}
     </div>

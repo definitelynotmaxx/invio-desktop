@@ -29,10 +29,12 @@ import { fetchCustomers, deleteCustomer, apiErrorMessage } from '@/api'
 import type { Customer } from '@/api/types'
 import { useAsync, useDebouncedValue } from '@/lib/hooks'
 import { formatDate } from '@/lib/format'
+import { useTranslation } from '@/lib/i18n'
 import { toast } from 'sonner'
 
 export function CustomersPage(): React.JSX.Element {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { data: customers, loading, error, reload } = useAsync<Customer[]>(fetchCustomers, [])
 
   const [search, setSearch] = useState('')
@@ -60,7 +62,7 @@ export function CustomersPage(): React.JSX.Element {
     setDeleting(true)
     try {
       await deleteCustomer(deleteTarget.id)
-      toast.success('Kunde gelöscht.')
+      toast.success('Customer deleted.')
       setDeleteTarget(null)
       reload()
     } catch (err) {
@@ -77,12 +79,12 @@ export function CustomersPage(): React.JSX.Element {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Kunden</h1>
-          <p className="text-sm text-muted-foreground">{filtered.length} Kunden</p>
+          <h1 className="text-2xl font-semibold">{t.customers.title}</h1>
+          <p className="text-sm text-muted-foreground">{filtered.length} {t.customers.title}</p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4" />
-          Neuer Kunde
+          {t.customers.addCustomer}
         </Button>
       </div>
 
@@ -91,7 +93,7 @@ export function CustomersPage(): React.JSX.Element {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Suche nach Name, E-Mail, UID…"
+          placeholder={t.customers.searchPlaceholder}
           className="pl-9"
         />
       </div>
@@ -99,8 +101,7 @@ export function CustomersPage(): React.JSX.Element {
       {filtered.length === 0 ? (
         <Card className="border">
           <EmptyState
-            title="Keine Kunden gefunden"
-            description="Passen Sie die Suche an oder legen Sie einen neuen Kunden an."
+            title={t.customers.noCustomers}
           />
         </Card>
       ) : (
@@ -108,11 +109,11 @@ export function CustomersPage(): React.JSX.Element {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Ansprechpartner</TableHead>
-                <TableHead>E-Mail</TableHead>
-                <TableHead>UID</TableHead>
-                <TableHead>Erstellt</TableHead>
+                <TableHead>{t.customerForm.nameLabel}</TableHead>
+                <TableHead>{t.customers.contactPerson}</TableHead>
+                <TableHead>{t.customers.email}</TableHead>
+                <TableHead>{t.customerForm.vatIdLabel}</TableHead>
+                <TableHead>{t.common.date}</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -139,16 +140,16 @@ export function CustomersPage(): React.JSX.Element {
                         <DropdownMenuLabel>{c.name}</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => navigate(`/customers/${c.id}`)}>
-                          Details ansehen
+                          {t.customers.viewDetails}
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => setEditTarget(c)}>
-                          <Pencil className="h-4 w-4" /> Bearbeiten
+                          <Pencil className="h-4 w-4" /> {t.common.edit}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
                           onClick={() => setDeleteTarget(c)}
                         >
-                          <Trash2 className="h-4 w-4" /> Löschen
+                          <Trash2 className="h-4 w-4" /> {t.common.delete}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -164,7 +165,7 @@ export function CustomersPage(): React.JSX.Element {
         open={createOpen}
         onOpenChange={setCreateOpen}
         onSaved={(c) => {
-          toast.success('Kunde angelegt.')
+          toast.success(t.customerForm.saveSuccess)
           navigate(`/customers/${c.id}`)
         }}
       />
@@ -174,7 +175,7 @@ export function CustomersPage(): React.JSX.Element {
         onOpenChange={(v) => !v && setEditTarget(null)}
         customer={editTarget}
         onSaved={() => {
-          toast.success('Kunde aktualisiert.')
+          toast.success(t.customerForm.saveSuccess)
           setEditTarget(null)
           reload()
         }}
@@ -182,9 +183,9 @@ export function CustomersPage(): React.JSX.Element {
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(v) => !v && setDeleteTarget(null)}
-        title="Kunden löschen?"
-        description={`„${deleteTarget?.name ?? 'Kunde'}“ wird dauerhaft gelöscht.`}
-        confirmLabel="Löschen"
+        title={t.customerDetail.deleteConfirmTitle}
+        description={t.customerDetail.deleteConfirmDesc}
+        confirmLabel={t.common.delete}
         loading={deleting}
         onConfirm={doDelete}
       />

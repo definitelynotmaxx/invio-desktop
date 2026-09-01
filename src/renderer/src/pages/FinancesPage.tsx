@@ -9,6 +9,7 @@ import { fetchInvoices } from '@/api'
 import type { Invoice } from '@/api/types'
 import { useAsync } from '@/lib/hooks'
 import { formatMoney, formatDate, isSameMonth } from '@/lib/format'
+import { useTranslation } from '@/lib/i18n'
 
 const TAX_PERCENT = 19
 
@@ -38,11 +39,12 @@ function KpiCard({
 }
 
 export function FinancesPage(): React.JSX.Element {
+  const { t, language } = useTranslation()
   const { data: invoices, loading, error, reload } = useAsync<Invoice[]>(fetchInvoices, [])
 
   if (loading) return <PageLoading />
   if (error) return <ErrorState message={error} onRetry={reload} />
-  if (!invoices) return <EmptyState title="Keine Daten" />
+  if (!invoices) return <EmptyState title={t.finances.title} />
 
   const now = new Date()
   const earned = invoices.filter((i) => i.status === 'paid' || i.status === 'complete')
@@ -55,57 +57,58 @@ export function FinancesPage(): React.JSX.Element {
     .sort((a, b) => new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime())
     .slice(0, 10)
 
+  const monthName = now.toLocaleDateString(language === 'en' ? 'en-US' : 'de-DE', { month: 'long' })
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Finanzen</h1>
+        <h1 className="text-2xl font-semibold">{t.finances.title}</h1>
         <p className="text-sm text-muted-foreground">
-          Ertrag aus bezahlten und abgeschlossenen Rechnungen – Steueranteil mit {TAX_PERCENT} %.
+          {t.finances.subtitle} ({TAX_PERCENT}%)
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Ertrag gesamt"
+          title={t.finances.totalBilled}
           icon={<Landmark className="h-4 w-4" />}
           value={formatMoney(totalRevenue)}
-          sub={`${earned.length} bezahlte Rechnungen`}
+          sub={`${earned.length} ${t.status.paid}`}
         />
         <KpiCard
-          title="davon Steuern (19 %)"
+          title={`Tax (${TAX_PERCENT} %)`}
           icon={<Percent className="h-4 w-4" />}
           value={formatMoney(totalRevenue * (TAX_PERCENT / 100))}
-          sub="geschätzter Umsatzsteueranteil"
+          sub={t.invoiceForm.taxTotal}
         />
         <KpiCard
-          title="Ertrag diesen Monat"
+          title={t.finances.monthlyRevenue}
           icon={<TrendingUp className="h-4 w-4" />}
           value={formatMoney(monthRevenue)}
-          sub={`${earnedThisMonth.length} Rechnungen im ${now.toLocaleDateString('de-DE', { month: 'long' })}`}
+          sub={`${earnedThisMonth.length} (${monthName})`}
         />
         <KpiCard
-          title="davon Steuern (19 %)"
+          title={`Tax (${TAX_PERCENT} %)`}
           icon={<Percent className="h-4 w-4" />}
           value={formatMoney(monthRevenue * (TAX_PERCENT / 100))}
-          sub="geschätzter Umsatzsteueranteil"
+          sub={t.invoiceForm.taxTotal}
         />
       </div>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base">Zuletzt bezahlte Rechnungen</CardTitle>
+          <CardTitle className="text-base">{t.dashboard.recentInvoices}</CardTitle>
           <Link
             to="/invoices"
             className="flex items-center gap-1 text-sm text-primary hover:underline"
           >
-            Alle Rechnungen <ArrowRight className="h-4 w-4" />
+            {t.dashboard.viewAllInvoices} <ArrowRight className="h-4 w-4" />
           </Link>
         </CardHeader>
         <CardContent>
           {recent.length === 0 ? (
             <EmptyState
-              title="Noch keine bezahlten Rechnungen"
-              description="Sobald Rechnungen bezahlt oder abgeschlossen sind, erscheinen sie hier."
+              title={t.dashboard.noInvoices}
             />
           ) : (
             <div className="divide-y">
@@ -119,7 +122,7 @@ export function FinancesPage(): React.JSX.Element {
                     <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">
-                        {inv.invoiceNumber || 'Ohne Nummer'} · {inv.customer?.name ?? '—'}
+                        {inv.invoiceNumber || '—'} · {inv.customer?.name ?? '—'}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {formatDate(inv.issueDate)}
@@ -130,7 +133,7 @@ export function FinancesPage(): React.JSX.Element {
                     <div className="text-right">
                       <p className="text-sm font-medium">{formatMoney(inv.total)}</p>
                       <p className="text-xs text-muted-foreground">
-                        davon Steuern: {formatMoney(inv.total * (TAX_PERCENT / 100))}
+                        Tax: {formatMoney(inv.total * (TAX_PERCENT / 100))}
                       </p>
                     </div>
                     <StatusBadge status={inv.status} dueDate={inv.dueDate} />

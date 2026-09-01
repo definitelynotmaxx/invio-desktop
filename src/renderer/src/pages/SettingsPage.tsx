@@ -20,9 +20,11 @@ import { useConfigStore } from '@/store/configStore'
 import { resetApiState } from '@/api'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ConnectionForm } from './SetupPage'
+import { useTranslation } from '@/lib/i18n'
 
 function ConnectionStatus(): React.JSX.Element {
   const config = useConfigStore((s) => s.config)
+  const { t } = useTranslation()
   const [state, setState] = useState<'idle' | 'testing' | 'success' | 'error'>('idle')
   const [error, setError] = useState<string | null>(null)
 
@@ -48,25 +50,22 @@ function ConnectionStatus(): React.JSX.Element {
           <span className="font-medium">{config?.baseUrl || '—'}</span>
         </p>
         <p className="text-sm">
-          <span className="text-muted-foreground">Benutzer: </span>
+          <span className="text-muted-foreground">{t.setup.usernameLabel}: </span>
           <span className="font-medium">{config?.username || '—'}</span>
         </p>
         <p className="text-sm">
-          <span className="text-muted-foreground">Passwort: </span>
-          <span className="font-medium">{config?.hasPassword ? 'gespeichert' : 'nicht gespeichert'}</span>
-          {config?.encryptionAvailable === false && (
-            <span className="ml-2 text-xs text-amber-600">(ohne Verschlüsselung)</span>
-          )}
+          <span className="text-muted-foreground">{t.setup.passwordLabel}: </span>
+          <span className="font-medium">{config?.hasPassword ? t.status.sent : '—'}</span>
         </p>
       </div>
       <div className="flex flex-col items-end gap-2">
         <Button variant="outline" size="sm" onClick={test} disabled={state === 'testing'}>
           {state === 'testing' && <Loader2 className="h-4 w-4 animate-spin" />}
-          Verbindung testen
+          {t.setup.submit}
         </Button>
         {state === 'success' && (
           <span className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Verbunden
+            <CheckCircle2 className="h-3.5 w-3.5" /> Connected
           </span>
         )}
         {state === 'error' && (
@@ -80,6 +79,7 @@ function ConnectionStatus(): React.JSX.Element {
 }
 
 function MailSettingsCard(): React.JSX.Element {
+  const { t } = useTranslation()
   const [host, setHost] = useState('')
   const [port, setPort] = useState('587')
   const [user, setUser] = useState('')
@@ -116,7 +116,7 @@ function MailSettingsCard(): React.JSX.Element {
   const save = async (): Promise<void> => {
     if (!host.trim()) {
       setStatus('error')
-      setMessage('Bitte einen SMTP-Server (Host) angeben.')
+      setMessage(t.settings.smtpHost)
       return
     }
     setSaving(true)
@@ -136,7 +136,7 @@ function MailSettingsCard(): React.JSX.Element {
       const s = await window.api.config.getMailSettings()
       setHasPassword(s.hasPassword)
       setStatus('success')
-      setMessage('SMTP-Einstellungen gespeichert.')
+      setMessage(t.settings.saveSuccess)
     } catch (err) {
       setStatus('error')
       setMessage(err instanceof Error ? err.message : String(err))
@@ -148,7 +148,7 @@ function MailSettingsCard(): React.JSX.Element {
   const test = async (): Promise<void> => {
     if (!from.trim() || !from.includes('@')) {
       setStatus('error')
-      setMessage('Bitte zuerst eine gültige Absender-Adresse eintragen und speichern.')
+      setMessage(t.settings.smtpFrom)
       return
     }
     setTesting(true)
@@ -157,7 +157,7 @@ function MailSettingsCard(): React.JSX.Element {
     try {
       await window.api.mail.sendTest(from.trim())
       setStatus('success')
-      setMessage(`Test-E-Mail an ${from.trim()} gesendet.`)
+      setMessage(`Test email sent to ${from.trim()}`)
     } catch (err) {
       setStatus('error')
       setMessage(err instanceof Error ? err.message : String(err))
@@ -179,16 +179,16 @@ function MailSettingsCard(): React.JSX.Element {
       <CardContent className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
-            <Label htmlFor="smtp-host">SMTP-Server (Host)</Label>
+            <Label htmlFor="smtp-host">{t.settings.smtpHost}</Label>
             <Input
               id="smtp-host"
               value={host}
               onChange={(e) => setHost(e.target.value)}
-              placeholder="z.B. smtp.example.com"
+              placeholder="e.g. smtp.example.com"
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="smtp-port">Port</Label>
+            <Label htmlFor="smtp-port">{t.settings.smtpPort}</Label>
             <Input
               id="smtp-port"
               type="number"
@@ -196,44 +196,41 @@ function MailSettingsCard(): React.JSX.Element {
               onChange={(e) => setPort(e.target.value)}
               placeholder="587"
             />
-            <p className="text-xs text-muted-foreground">
-              Port 465 = SSL/TLS direkt · Port 587/25 = STARTTLS (Standard)
-            </p>
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
-            <Label htmlFor="smtp-user">Benutzername</Label>
+            <Label htmlFor="smtp-user">{t.settings.smtpUser}</Label>
             <Input
               id="smtp-user"
               value={user}
               onChange={(e) => setUser(e.target.value)}
-              placeholder="Optional, falls erforderlich"
+              placeholder="Optional"
               autoComplete="off"
             />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="smtp-password">
-              Passwort {hasPassword && <span className="text-muted-foreground">(gespeichert)</span>}
+              {t.settings.smtpPassword}
             </Label>
             <Input
               id="smtp-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={hasPassword ? 'Leer lassen, um zu behalten' : 'Passwort'}
+              placeholder={hasPassword ? '••••••••' : t.settings.smtpPassword}
               autoComplete="new-password"
             />
           </div>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="smtp-from">Absender-Adresse</Label>
+          <Label htmlFor="smtp-from">{t.settings.smtpFrom}</Label>
           <Input
             id="smtp-from"
             type="email"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            placeholder="rechnung@example.com"
+            placeholder="invoice@example.com"
           />
         </div>
         {status === 'success' && (
@@ -250,12 +247,12 @@ function MailSettingsCard(): React.JSX.Element {
           <Button onClick={save} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             <Save className="h-4 w-4" />
-            Speichern
+            {t.common.save}
           </Button>
           <Button variant="outline" onClick={test} disabled={testing}>
             {testing && <Loader2 className="h-4 w-4 animate-spin" />}
             <Send className="h-4 w-4" />
-            Test-E-Mail senden
+            {t.settings.testEmailButton}
           </Button>
         </div>
       </CardContent>
@@ -264,6 +261,7 @@ function MailSettingsCard(): React.JSX.Element {
 }
 
 function DefaultMessageCard(): React.JSX.Element {
+  const { t } = useTranslation()
   const [message, setMessage] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -295,7 +293,7 @@ function DefaultMessageCard(): React.JSX.Element {
     try {
       await window.api.config.saveInvoiceEmailMessage(message)
       setStatus('success')
-      setInfo('Standard-Nachricht gespeichert.')
+      setInfo(t.settings.saveSuccess)
     } catch (err) {
       setStatus('error')
       setInfo(err instanceof Error ? err.message : String(err))
@@ -311,7 +309,7 @@ function DefaultMessageCard(): React.JSX.Element {
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         rows={8}
-        placeholder="Standard-Nachricht für den Rechnungsversand…"
+        placeholder={t.settings.invoiceMessageLabel}
         disabled={!loaded}
       />
       {status === 'success' && (
@@ -327,7 +325,7 @@ function DefaultMessageCard(): React.JSX.Element {
       <Button onClick={save} disabled={saving || !loaded}>
         {saving && <Loader2 className="h-4 w-4 animate-spin" />}
         <Save className="h-4 w-4" />
-        Speichern
+        {t.common.save}
       </Button>
     </CardContent>
   )
@@ -336,6 +334,7 @@ function DefaultMessageCard(): React.JSX.Element {
 export function SettingsPage(): React.JSX.Element {
   const config = useConfigStore((s) => s.config)
   const clear = useConfigStore((s) => s.clear)
+  const { t } = useTranslation()
   const [confirmClear, setConfirmClear] = useState(false)
   const [clearing, setClearing] = useState(false)
   const navigate = useNavigate()
@@ -343,15 +342,15 @@ export function SettingsPage(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Einstellungen</h1>
-        <p className="text-sm text-muted-foreground">Verbindung zu Ihrer Invio-Instanz.</p>
+        <h1 className="text-2xl font-semibold">{t.settings.title}</h1>
+        <p className="text-sm text-muted-foreground">{t.settings.subtitle}</p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Aktuelle Verbindung</CardTitle>
+          <CardTitle className="text-base">{t.settings.serverConnection}</CardTitle>
           <CardDescription>
-            Der Verbindungsstatus wird beim Start automatisch geprüft.
+            {t.settings.reconnectText}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -361,10 +360,7 @@ export function SettingsPage(): React.JSX.Element {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Zugangsdaten ändern</CardTitle>
-          <CardDescription>
-            Die neue URL und der neue Benutzer werden sofort übernommen.
-          </CardDescription>
+          <CardTitle className="text-base">{t.settings.serverConnection}</CardTitle>
         </CardHeader>
         <CardContent>
           <ConnectionForm
@@ -378,12 +374,8 @@ export function SettingsPage(): React.JSX.Element {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Mail className="h-4 w-4" /> E-Mail-Versand (SMTP)
+            <Mail className="h-4 w-4" /> {t.settings.smtpServer}
           </CardTitle>
-          <CardDescription>
-            Hier legen Sie Ihren eigenen Mailserver fest. Rechnungen werden direkt von diesem
-            Gerät per E-Mail verschickt – unabhängig von der Invio-Instanz.
-          </CardDescription>
         </CardHeader>
         <MailSettingsCard />
       </Card>
@@ -391,21 +383,17 @@ export function SettingsPage(): React.JSX.Element {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <MessageSquareText className="h-4 w-4" /> Standard-Nachricht beim Rechnungsversand
+            <MessageSquareText className="h-4 w-4" /> {t.settings.invoiceMessageLabel}
           </CardTitle>
-          <CardDescription>
-            Diese Nachricht wird beim Versenden einer Rechnung als Standardtext vorbelegt und
-            kann bei jedem Versand angepasst werden.
-          </CardDescription>
         </CardHeader>
         <DefaultMessageCard />
       </Card>
 
       <Card className="border-destructive/30">
         <CardHeader>
-          <CardTitle className="text-base text-destructive">Gefahrenzone</CardTitle>
+          <CardTitle className="text-base text-destructive">{t.account.disconnectButton}</CardTitle>
           <CardDescription>
-            Entfernt alle gespeicherten Verbindungsdaten von diesem Gerät.
+            {t.account.disconnectConfirmDesc}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -415,7 +403,7 @@ export function SettingsPage(): React.JSX.Element {
             disabled={clearing}
           >
             <Trash2 className="h-4 w-4" />
-            Verbindungsdaten entfernen
+            {t.account.disconnectButton}
           </Button>
         </CardContent>
       </Card>
@@ -423,15 +411,15 @@ export function SettingsPage(): React.JSX.Element {
       <Separator />
 
       <p className="text-xs text-muted-foreground">
-        Invio Desktop – Version 0.1.0. Dieses Gerät verbindet sich direkt mit Ihrer Invio-API.
+        Invio Desktop – Version 0.1.0
       </p>
 
       <ConfirmDialog
         open={confirmClear}
         onOpenChange={setConfirmClear}
-        title="Verbindungsdaten entfernen?"
-        description="Die gespeicherte URL und die Zugangsdaten werden von diesem Gerät gelöscht. Sie können sich später erneut verbinden."
-        confirmLabel="Entfernen"
+        title={t.account.disconnectConfirmTitle}
+        description={t.account.disconnectConfirmDesc}
+        confirmLabel={t.common.delete}
         loading={clearing}
         onConfirm={async () => {
           setClearing(true)

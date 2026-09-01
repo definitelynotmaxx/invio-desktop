@@ -7,6 +7,7 @@ export interface PublicConfig {
   encryptionAvailable: boolean
   accountName?: string
   theme?: 'light' | 'dark' | 'system'
+  language?: 'de' | 'en'
 }
 
 export interface MailSettingsPublic {
@@ -21,7 +22,7 @@ export interface MailSettingsPublic {
 const api = {
   config: {
     get: (): Promise<PublicConfig | null> => ipcRenderer.invoke('config:get'),
-    save: (input: { baseUrl: string; username: string; password?: string }): Promise<void> =>
+    save: (input: { baseUrl: string; username: string; password?: string; language?: 'de' | 'en' }): Promise<void> =>
       ipcRenderer.invoke('config:save', input),
     clear: (): Promise<{ success: boolean }> => ipcRenderer.invoke('config:clear'),
     getPassword: (): Promise<string | null> => ipcRenderer.invoke('config:getPassword'),
@@ -41,10 +42,12 @@ const api = {
       username: string
       accountName: string
       theme: 'light' | 'dark' | 'system'
+      language: 'de' | 'en'
     }> => ipcRenderer.invoke('config:getAccountSettings'),
     saveAccountSettings: (input: {
       accountName?: string
       theme?: 'light' | 'dark' | 'system'
+      language?: 'de' | 'en'
     }): Promise<{ success: boolean }> => ipcRenderer.invoke('config:saveAccountSettings', input)
   },
   mail: {
