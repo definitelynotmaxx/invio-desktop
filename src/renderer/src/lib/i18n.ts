@@ -1,4 +1,5 @@
 import { useConfigStore } from '@/store/configStore'
+import { webTranslations } from './i18n-web'
 
 export type Language = 'de' | 'en'
 
@@ -227,7 +228,8 @@ export const translations = {
       sending: 'Wird gesendet…',
       success: 'E-Mail erfolgreich versendet.',
       error: 'E-Mail konnte nicht gesendet werden.'
-    }
+    },
+    web: webTranslations.de
   },
 
   en: {
@@ -454,7 +456,8 @@ export const translations = {
       sending: 'Sending…',
       success: 'Email sent successfully.',
       error: 'Failed to send email.'
-    }
+    },
+    web: webTranslations.en
   }
 } as const
 
