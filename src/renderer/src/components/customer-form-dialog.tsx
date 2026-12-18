@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import {
   Dialog,
@@ -11,8 +11,16 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { createCustomer, updateCustomer, apiErrorMessage } from '@/api'
 import type { Customer, CreateCustomerRequest } from '@/api/types'
+import { countryOptions } from '@/lib/countries'
 import { useTranslation } from '@/lib/i18n'
 
 const EMPTY_FORM: CreateCustomerRequest = {
@@ -23,9 +31,12 @@ const EMPTY_FORM: CreateCustomerRequest = {
   address: '',
   city: '',
   postalCode: '',
+  region: '',
   countryCode: '',
   taxId: ''
 }
+
+const NO_COUNTRY = '__none__'
 
 export function CustomerFormDialog({
   open,
@@ -38,10 +49,12 @@ export function CustomerFormDialog({
   customer?: Customer | null
   onSaved: (customer: Customer) => void
 }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const [form, setForm] = useState<CreateCustomerRequest>(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const countries = useMemo(() => countryOptions(language), [language])
 
   useEffect(() => {
     if (open) {
@@ -55,6 +68,7 @@ export function CustomerFormDialog({
               address: customer.address ?? '',
               city: customer.city ?? '',
               postalCode: customer.postalCode ?? '',
+              region: customer.region ?? '',
               countryCode: customer.countryCode ?? '',
               taxId: customer.taxId ?? ''
             }
@@ -64,19 +78,28 @@ export function CustomerFormDialog({
     }
   }, [open, customer])
 
-  const set = <K extends keyof CreateCustomerRequest>(key: K, value: CreateCustomerRequest[K]): void =>
-    setForm((f) => ({ ...f, [key]: value }))
+  const set = <K extends keyof CreateCustomerRequest>(
+    key: K,
+    value: CreateCustomerRequest[K]
+  ): void => setForm((f) => ({ ...f, [key]: value }))
+
+  const postalCityPreview = [form.postalCode, form.city].filter((v) => v && v.trim()).join(' ')
 
   const submit = async (): Promise<void> => {
     const name = form.name.trim()
     if (!name) {
-      setError(t.setup.requiredError)
+      setError(t.web.customersExtra.nameRequired)
       return
     }
     setBusy(true)
     setError(null)
     try {
-      const payload: CreateCustomerRequest = { ...form, name, countryCode: form.countryCode?.trim().toUpperCase() || undefined }
+      const payload: CreateCustomerRequest = {
+        ...form,
+        name,
+        region: form.region?.trim() || undefined,
+        countryCode: form.countryCode?.trim().toUpperCase() || undefined
+      }
       const saved = customer
         ? await updateCustomer({ id: customer.id, ...payload })
         : await createCustomer(payload)
@@ -91,12 +114,12 @@ export function CustomerFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{customer ? t.customerForm.editTitle : t.customerForm.createTitle}</DialogTitle>
-          <DialogDescription>
-            {t.customers.subtitle}
-          </DialogDescription>
+          <DialogTitle>
+            {customer ? t.customerForm.editTitle : t.customerForm.createTitle}
+          </DialogTitle>
+          <DialogDescription>{t.customers.subtitle}</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4 py-2">
@@ -167,7 +190,7 @@ export function CustomerFormDialog({
                 onChange={(e) => set('postalCode', e.target.value)}
               />
             </div>
-            <div className="grid gap-2 col-span-2">
+            <div className="col-span-2 grid gap-2">
               <Label htmlFor="customer-city">{t.customerForm.cityLabel}</Label>
               <Input
                 id="customer-city"
@@ -176,16 +199,41 @@ export function CustomerFormDialog({
               />
             </div>
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="customer-country">{t.customerForm.countryLabel} (ISO 3166-1 alpha-2)</Label>
-            <Input
-              id="customer-country"
-              value={form.countryCode ?? ''}
-              onChange={(e) => set('countryCode', e.target.value)}
-              placeholder="e.g. US, DE, GB"
-              maxLength={2}
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="customer-region">{t.web.customersExtra.region}</Label>
+              <Input
+                id="customer-region"
+                value={form.region ?? ''}
+                onChange={(e) => set('region', e.target.value)}
+                placeholder={t.web.customersExtra.regionPlaceholder}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="customer-country">{t.web.customersExtra.country}</Label>
+              <Select
+                value={form.countryCode ? form.countryCode.toUpperCase() : NO_COUNTRY}
+                onValueChange={(v) => set('countryCode', v === NO_COUNTRY ? '' : v)}
+              >
+                <SelectTrigger id="customer-country">
+                  <SelectValue placeholder={t.web.customersExtra.countryPlaceholder} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_COUNTRY}>{t.web.products.none}</SelectItem>
+                  {countries.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
+          {postalCityPreview && (
+            <p className="text-xs text-muted-foreground">
+              {t.web.customersExtra.postalCityPreview}: {postalCityPreview}
+            </p>
+          )}
         </div>
 
         {error && (

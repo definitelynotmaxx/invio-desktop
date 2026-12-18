@@ -8,6 +8,7 @@ import { apiErrorMessage, fetchCustomers } from '@/api'
 import type { Customer } from '@/api/types'
 import { useDebouncedValue, useEscape } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
+import { useTranslation } from '@/lib/i18n'
 import { CustomerFormDialog } from './customer-form-dialog'
 
 function highlight(text: string, query: string): React.JSX.Element {
@@ -31,6 +32,7 @@ export function CustomerSearch({
   customer: Customer | null
   onChange: (customer: Customer) => void
 }): React.JSX.Element {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [all, setAll] = useState<Customer[] | null>(null)
@@ -126,7 +128,9 @@ export function CustomerSearch({
             ) : (
               <>
                 <Search className="h-4 w-4 text-muted-foreground" />
-                <span className="text-muted-foreground">Kunden suchen (ab 2 Zeichen)…</span>
+                <span className="text-muted-foreground">
+                  {t.web.customersExtra.searchTrigger}
+                </span>
               </>
             )}
           </Button>
@@ -145,7 +149,7 @@ export function CustomerSearch({
                 setActiveIndex(0)
               }}
               onKeyDown={onKeyDown}
-              placeholder="Name, E-Mail oder Ansprechpartner…"
+              placeholder={t.web.customersExtra.searchPlaceholder}
               className="h-9"
             />
           </div>
@@ -158,10 +162,14 @@ export function CustomerSearch({
             )}
             {error && <p className="p-3 text-sm text-destructive">{error}</p>}
             {showHint && (
-              <p className="p-3 text-xs text-muted-foreground">Mindestens 2 Zeichen eingeben.</p>
+              <p className="p-3 text-xs text-muted-foreground">
+                {t.web.customersExtra.minChars}
+              </p>
             )}
             {canSearch && !loading && !error && results.length === 0 && (
-              <p className="p-3 text-sm text-muted-foreground">Keine passenden Kunden gefunden.</p>
+              <p className="p-3 text-sm text-muted-foreground">
+                {t.web.customersExtra.noSearchResults}
+              </p>
             )}
             {canSearch &&
               !loading &&
@@ -202,7 +210,7 @@ export function CustomerSearch({
               }}
             >
               <Plus className="h-4 w-4" />
-              Neuen Kunden anlegen
+              {t.web.customersExtra.createNew}
             </Button>
           </div>
         </PopoverContent>

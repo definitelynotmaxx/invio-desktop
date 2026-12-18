@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Search, Pencil, Trash2, MoreHorizontal } from 'lucide-react'
+import { MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -25,17 +26,33 @@ import { ErrorState } from '@/components/error-state'
 import { EmptyState } from '@/components/empty-state'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { CustomerFormDialog } from '@/components/customer-form-dialog'
-import { fetchCustomers, deleteCustomer, apiErrorMessage } from '@/api'
+import { apiErrorMessage, deleteCustomer, fetchCustomers } from '@/api'
 import type { Customer } from '@/api/types'
+import { useCan } from '@/store/authStore'
 import { useAsync, useDebouncedValue } from '@/lib/hooks'
 import { formatDate } from '@/lib/format'
+import { countryOptionLabel } from '@/lib/countries'
 import { useTranslation } from '@/lib/i18n'
-import { toast } from 'sonner'
+import { emitPluginEvent } from '@/plugins'
 
 export function CustomersPage(): React.JSX.Element {
   const navigate = useNavigate()
-  const { t } = useTranslation()
-  const { data: customers, loading, error, reload } = useAsync<Customer[]>(fetchCustomers, [])
+  const { t, language } = useTranslation()
+  const can = useCan()
+  const canRead = can('customers', 'read')
+  const canCreate = can('customers', 'create')
+  const canUpdate = can('customers', 'update')
+  const canDelete = can('customers', 'delete')
+
+  const { data: customers, loading, error, reload } = useAsync<Customer[]>(
+    () =>
+      canRead
+        ? fetchCustomers().catch((err: unknown) => {
+            throw new Error(apiErrorMessage(err))
+          })
+        : Promise.resolve([]),
+    [canRead]
+  )
 
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 250)
@@ -62,14 +79,27 @@ export function CustomersPage(): React.JSX.Element {
     setDeleting(true)
     try {
       await deleteCustomer(deleteTarget.id)
-      toast.success('Customer deleted.')
+      toast.success(t.web.customersExtra.deleted)
       setDeleteTarget(null)
       reload()
     } catch (err) {
       toast.error(apiErrorMessage(err))
+      setDeleteTarget(null)
     } finally {
       setDeleting(false)
     }
+  }
+
+  if (!canRead) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold">{t.customers.title}</h1>
+          <p className="text-sm text-muted-foreground">{t.customers.subtitle}</p>
+        </div>
+        <EmptyState title={t.web.customersExtra.noPermission} />
+      </div>
+    )
   }
 
   if (loading) return <PageLoading />
@@ -80,12 +110,16 @@ export function CustomersPage(): React.JSX.Element {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{t.customers.title}</h1>
-          <p className="text-sm text-muted-foreground">{filtered.length} {t.customers.title}</p>
+          <p className="text-sm text-muted-foreground">
+            {filtered.length} {t.customers.title}
+          </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" />
-          {t.customers.addCustomer}
-        </Button>
+        {canCreate && (
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" />
+            {t.customers.addCustomer}
+          </Button>
+        )}
       </div>
 
       <div className="relative max-w-sm">
@@ -100,9 +134,7 @@ export function CustomersPage(): React.JSX.Element {
 
       {filtered.length === 0 ? (
         <Card className="border">
-          <EmptyState
-            title={t.customers.noCustomers}
-          />
+          <EmptyState title={t.customers.noCustomers} />
         </Card>
       ) : (
         <div className="rounded-lg border bg-card">
@@ -112,6 +144,7 @@ export function CustomersPage(): React.JSX.Element {
                 <TableHead>{t.customerForm.nameLabel}</TableHead>
                 <TableHead>{t.customers.contactPerson}</TableHead>
                 <TableHead>{t.customers.email}</TableHead>
+                <TableHead>{t.web.customersExtra.country}</TableHead>
                 <TableHead>{t.customerForm.vatIdLabel}</TableHead>
                 <TableHead>{t.common.date}</TableHead>
                 <TableHead className="w-12" />
@@ -127,6 +160,9 @@ export function CustomersPage(): React.JSX.Element {
                   </TableCell>
                   <TableCell>{c.contactName || '—'}</TableCell>
                   <TableCell>{c.email || '—'}</TableCell>
+                  <TableCell>
+                    {c.countryCode ? countryOptionLabel(c.countryCode, language) : '—'}
+                  </TableCell>
                   <TableCell>{c.taxId || '—'}</TableCell>
                   <TableCell>{formatDate(c.createdAt)}</TableCell>
                   <TableCell>
@@ -142,15 +178,19 @@ export function CustomersPage(): React.JSX.Element {
                         <DropdownMenuItem onClick={() => navigate(`/customers/${c.id}`)}>
                           {t.customers.viewDetails}
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setEditTarget(c)}>
-                          <Pencil className="h-4 w-4" /> {t.common.edit}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => setDeleteTarget(c)}
-                        >
-                          <Trash2 className="h-4 w-4" /> {t.common.delete}
-                        </DropdownMenuItem>
+                        {canUpdate && (
+                          <DropdownMenuItem onClick={() => setEditTarget(c)}>
+                            <Pencil className="h-4 w-4" /> {t.common.edit}
+                          </DropdownMenuItem>
+                        )}
+                        {canDelete && (
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => setDeleteTarget(c)}
+                          >
+                            <Trash2 className="h-4 w-4" /> {t.common.delete}
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -166,6 +206,7 @@ export function CustomersPage(): React.JSX.Element {
         onOpenChange={setCreateOpen}
         onSaved={(c) => {
           toast.success(t.customerForm.saveSuccess)
+          emitPluginEvent('onCustomerCreated', { customer: c })
           navigate(`/customers/${c.id}`)
         }}
       />

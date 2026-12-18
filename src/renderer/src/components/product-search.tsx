@@ -8,12 +8,15 @@ import { apiErrorMessage, fetchProducts } from '@/api'
 import type { Product } from '@/api/types'
 import { useDebouncedValue } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
+import { useTranslation } from '@/lib/i18n'
+import { formatNumber } from '@/lib/format'
 
 export function ProductSearch({
   onSelect
 }: {
   onSelect: (product: Product) => void
 }): React.JSX.Element {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [products, setProducts] = useState<Product[] | null>(null)
@@ -50,7 +53,7 @@ export function ProductSearch({
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="gap-2">
           <PackagePlus className="h-4 w-4" />
-          Produkt einfügen
+          {t.web.products.insertProduct}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="start">
@@ -78,7 +81,7 @@ export function ProductSearch({
                 }
               }
             }}
-            placeholder="Produkt suchen…"
+            placeholder={t.web.products.searchPlaceholder}
             className="h-9"
           />
         </div>
@@ -92,7 +95,7 @@ export function ProductSearch({
           {error && <p className="p-3 text-sm text-destructive">{error}</p>}
           {!loading && !error && results.length === 0 && (
             <p className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
-              <Search className="h-4 w-4" /> Keine Produkte gefunden
+              <Search className="h-4 w-4" /> {t.web.products.noSearchResults}
             </p>
           )}
           {results.map((p, i) => (
@@ -114,7 +117,7 @@ export function ProductSearch({
                 {p.sku && <span className="block truncate text-xs text-muted-foreground">{p.sku}</span>}
               </span>
               <span className="shrink-0 text-xs text-muted-foreground">
-                {p.unitPrice.toLocaleString('de-DE', { minimumFractionDigits: 2 })} {p.unit}
+                {formatNumber(p.unitPrice)} {p.unit}
               </span>
             </button>
           ))}

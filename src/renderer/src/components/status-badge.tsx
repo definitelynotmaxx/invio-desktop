@@ -5,7 +5,9 @@ import { useTranslation } from '@/lib/i18n'
 
 export const STATUS_ORDER: InvoiceStatus[] = ['draft', 'sent', 'overdue', 'paid', 'complete', 'voided']
 
-export function statusVariant(status: InvoiceStatus): 'secondary' | 'info' | 'success' | 'warning' | 'destructive' {
+export function statusVariant(
+  status: InvoiceStatus
+): 'secondary' | 'info' | 'success' | 'warning' | 'destructive' {
   switch (status) {
     case 'draft':
       return 'secondary'
@@ -13,19 +15,23 @@ export function statusVariant(status: InvoiceStatus): 'secondary' | 'info' | 'su
       return 'info'
     case 'paid':
     case 'complete':
+    case 'accepted':
       return 'success'
     case 'overdue':
+    case 'expired':
       return 'warning'
     case 'voided':
+    case 'declined':
       return 'destructive'
   }
 }
 
-export function effectiveStatus(
-  invoice: { status: InvoiceStatus; dueDate?: string | null }
-): InvoiceStatus {
-  if (invoice.status === 'sent' && isOverdue(invoice)) return 'overdue'
-  return invoice.status
+export function effectiveStatus(doc: {
+  status: InvoiceStatus
+  dueDate?: string | null
+}): InvoiceStatus {
+  if (doc.status === 'sent' && isOverdue(doc)) return 'overdue'
+  return doc.status
 }
 
 export function StatusBadge({
@@ -40,12 +46,15 @@ export function StatusBadge({
   const { t } = useTranslation()
   const effective = effectiveStatus({ status, dueDate })
   const labels: Record<InvoiceStatus, string> = {
-    draft: t.status.draft,
-    sent: t.status.sent,
-    complete: t.status.paid,
-    paid: t.status.paid,
-    overdue: t.status.overdue,
-    voided: t.status.cancelled
+    draft: t.web.status.draft,
+    sent: t.web.status.sent,
+    complete: t.web.status.complete,
+    paid: t.web.status.paid,
+    overdue: t.web.status.overdue,
+    voided: t.web.status.voided,
+    accepted: t.web.status.accepted,
+    declined: t.web.status.declined,
+    expired: t.web.status.expired
   }
 
   return (

@@ -1,196 +1,291 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Printer, Loader2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Download,
+  FileText,
+  Loader2,
+  Printer
+} from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { fetchInvoice, fetchSettings, apiErrorMessage } from '@/api'
-import type { InvoiceWithDetails, SettingsMap } from '@/api/types'
+import {
+  fetchInvoice,
+  fetchInvoiceHtml,
+  downloadInvoicePdfSafe,
+  apiErrorMessage
+} from '@/api'
+import type { InvoiceWithDetails } from '@/api/types'
 import { formatMoney, formatDate } from '@/lib/format'
+import { documentIssueDate } from '@/lib/documents'
+import { useTranslation } from '@/lib/i18n'
 
 export function PrintPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { t } = useTranslation()
+  const iframeRef = useRef<HTMLIFrameElement>(null)
+
   const [invoice, setInvoice] = useState<InvoiceWithDetails | null>(null)
-  const [company, setCompany] = useState<SettingsMap | null>(null)
+  const [html, setHtml] = useState<string | null>(null)
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null)
+  const [pdfBuffer, setPdfBuffer] = useState<ArrayBuffer | null>(null)
+  const [fileName, setFileName] = useState<string>('Rechnung.pdf')
+  const [loading, setLoading] = useState<boolean>(true)
+  const [printing, setPrinting] = useState<boolean>(false)
+  const [saving, setSaving] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!id) return
     let cancelled = false
-    Promise.all([fetchInvoice(id), fetchSettings().catch(() => null)])
-      .then(([inv, settings]) => {
+    let objectUrl: string | null = null
+    setLoading(true)
+    setError(null)
+    setHtml(null)
+    setPdfBuffer(null)
+    setPdfUrl(null)
+
+    const load = async (): Promise<void> => {
+      const invoicePromise = fetchInvoice(id).catch(() => null)
+      let htmlDoc: string | null = null
+      try {
+        htmlDoc = await fetchInvoiceHtml(id, true)
+      } catch {
+        htmlDoc = null
+      }
+      if (cancelled) return
+      setHtml(htmlDoc)
+
+      // PDF is loaded lazily for preview fallback/saving, but also prepared in the background.
+      const pdfPromise = downloadInvoicePdfSafe(id).catch(() => null)
+      const [inv, pdf] = await Promise.all([invoicePromise, pdfPromise])
+      if (cancelled) return
+      setInvoice(inv)
+      if (pdf) {
+        const buffer = await pdf.blob.arrayBuffer()
         if (cancelled) return
-        setInvoice(inv)
-        setCompany(settings)
-        setTimeout(() => window.print(), 400)
-      })
-      .catch((err) => {
-        if (!cancelled) setError(apiErrorMessage(err))
-      })
+        objectUrl = URL.createObjectURL(pdf.blob)
+        setPdfUrl(objectUrl)
+        setPdfBuffer(buffer)
+        setFileName(pdf.fileName)
+      }
+      if (!htmlDoc && !pdf) {
+        setError(t.web.printPage.loadError)
+      }
+      if (!htmlDoc && pdf) {
+        toast.info(t.web.printPage.htmlUnavailable)
+      }
+      setLoading(false)
+    }
+    void load()
+
     return () => {
       cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
-  useEffect(() => {
-    const onAfterPrint = (): void => navigate('/invoices', { replace: true })
-    window.addEventListener('afterprint', onAfterPrint)
-    return () => window.removeEventListener('afterprint', onAfterPrint)
-  }, [navigate])
+  const ensurePdfBuffer = async (): Promise<ArrayBuffer | null> => {
+    if (pdfBuffer) return pdfBuffer
+    if (!id) return null
+    try {
+      const { blob, fileName: fn } = await downloadInvoicePdfSafe(id)
+      const buffer = await blob.arrayBuffer()
+      setPdfBuffer(buffer)
+      setFileName(fn)
+      const url = URL.createObjectURL(blob)
+      setPdfUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev)
+        return url
+      })
+      return buffer
+    } catch (err) {
+      toast.error(`PDF: ${apiErrorMessage(err)}`)
+      return null
+    }
+  }
 
-  if (error) {
+  const handlePrint = async (): Promise<void> => {
+    if (!html && !pdfBuffer) return
+    setPrinting(true)
+    const toastId = toast.loading(t.web.printPage.preparing)
+    try {
+      if (html) {
+        await window.api.print.html({
+          html,
+          title: invoice?.invoiceNumber || t.web.printPage.document
+        })
+      } else {
+        const buffer = pdfBuffer ?? (await ensurePdfBuffer())
+        if (!buffer) {
+          toast.dismiss(toastId)
+          return
+        }
+        await window.api.print.pdf(buffer)
+      }
+      toast.dismiss(toastId)
+      toast.success(t.web.printPage.printed)
+    } catch (err) {
+      toast.dismiss(toastId)
+      toast.error(`${t.web.errors.generic}: ${apiErrorMessage(err)}`)
+    } finally {
+      setPrinting(false)
+    }
+  }
+
+  const handleDownload = async (): Promise<void> => {
+    setSaving(true)
+    try {
+      const buffer = await ensurePdfBuffer()
+      if (!buffer) return
+      const res = await window.api.dialog.saveBuffer({
+        defaultFileName: fileName,
+        buffer,
+        filters: [{ name: 'PDF', extensions: ['pdf'] }]
+      })
+      if (!res.canceled && res.filePath) {
+        toast.success(t.web.printPage.pdfSaved)
+      }
+    } catch (err) {
+      toast.error(apiErrorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (error && !html && !pdfUrl) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-neutral-950 p-6 text-white">
         <p className="text-sm text-destructive">{error}</p>
-        <Button onClick={() => navigate('/invoices')}>
-          <ArrowLeft className="h-4 w-4" /> Zurück zu den Rechnungen
+        <Button onClick={() => navigate('/invoices')} variant="outline">
+          <ArrowLeft className="mr-2 h-4 w-4" /> {t.web.printPage.back}
         </Button>
       </div>
     )
   }
 
-  if (!invoice) {
+  if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-neutral-950 text-white">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm text-neutral-400">{t.web.printPage.preparing}</p>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-muted/40 p-6 print:bg-white print:p-0">
-      <div className="mx-auto max-w-3xl space-y-4 print:max-w-none">
-        <div className="flex items-center justify-between print:hidden">
-          <Button variant="outline" onClick={() => navigate('/invoices')}>
-            <ArrowLeft className="h-4 w-4" /> Zurück
-          </Button>
-          <Button onClick={() => window.print()}>
-            <Printer className="h-4 w-4" /> Drucken
-          </Button>
+    <div className="flex h-screen w-screen overflow-hidden bg-neutral-900 text-slate-100">
+      <div className="flex w-72 shrink-0 flex-col justify-between border-r border-neutral-800 bg-neutral-950 p-5">
+        <div className="space-y-5">
+          <div className="flex items-center justify-between">
+            <h1 className="text-xl font-bold tracking-tight text-white">{t.web.printPage.title}</h1>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/invoices')}
+              className="text-neutral-400 hover:bg-neutral-800 hover:text-white"
+            >
+              <ArrowLeft className="mr-1 h-4 w-4" /> {t.web.printPage.back}
+            </Button>
+          </div>
+
+          <div className="space-y-3 pt-1">
+            <Button
+              size="lg"
+              className="flex h-12 w-full items-center justify-center gap-2 text-base font-semibold shadow-md"
+              onClick={() => void handlePrint()}
+              disabled={printing || (!html && !pdfBuffer)}
+            >
+              {printing ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  {t.web.printPage.printing}
+                </>
+              ) : (
+                <>
+                  <Printer className="h-5 w-5" />
+                  {t.web.printPage.printButton}
+                </>
+              )}
+            </Button>
+
+            <Button
+              variant="outline"
+              size="lg"
+              className="flex h-10 w-full items-center justify-center gap-2 border-neutral-800 bg-neutral-900 text-sm text-slate-200 hover:bg-neutral-800 hover:text-white"
+              onClick={() => void handleDownload()}
+              disabled={saving}
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {t.web.printPage.savePdf}
+            </Button>
+          </div>
+
+          <div className="space-y-3 border-t border-neutral-800 pt-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+              {t.web.printPage.details}
+            </p>
+            {invoice && (
+              <div className="space-y-2 rounded-lg border border-neutral-800 bg-neutral-900/80 p-3 text-xs">
+                <div className="flex items-center gap-2 border-b border-neutral-800 pb-1 font-medium text-neutral-300">
+                  <FileText className="h-4 w-4 text-primary" />
+                  <span className="truncate">{invoice.invoiceNumber || t.web.printPage.document}</span>
+                </div>
+                <div className="flex justify-between gap-2 text-neutral-400">
+                  <span>{t.web.printPage.customer}:</span>
+                  <span className="max-w-[140px] truncate font-medium text-neutral-200">
+                    {invoice.customer?.name || '–'}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2 text-neutral-400">
+                  <span>{t.web.printPage.date}:</span>
+                  <span className="text-neutral-200">{formatDate(documentIssueDate(invoice))}</span>
+                </div>
+                <div className="flex justify-between gap-2 text-neutral-400">
+                  <span>{t.web.printPage.amount}:</span>
+                  <span className="font-semibold text-white">
+                    {formatMoney(invoice.total, invoice.currency)}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="rounded-lg border bg-white p-8 text-slate-900 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-lg font-semibold">{company?.companyName || 'Ihr Unternehmen'}</p>
-              <p className="whitespace-pre-line text-sm text-slate-600">
-                {company?.companyAddress}
-                {company?.companyCity || company?.companyPostalCode
-                  ? `\n${[company.companyPostalCode, company.companyCity].filter(Boolean).join(' ')}`
-                  : ''}
-              </p>
-              {company?.companyEmail && (
-                <p className="text-sm text-slate-600">{company.companyEmail}</p>
-              )}
-              {company?.companyPhone && (
-                <p className="text-sm text-slate-600">{company.companyPhone}</p>
-              )}
-              {company?.companyTaxId && (
-                <p className="text-sm text-slate-600">USt-ID: {company.companyTaxId}</p>
-              )}
-            </div>
-            <div className="text-right">
-              <p className="text-2xl font-bold">Rechnung</p>
-              <p className="text-sm text-slate-600">{invoice.invoiceNumber || '—'}</p>
-            </div>
+        <div className="space-y-1 border-t border-neutral-800 pt-4 text-xs text-neutral-400">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+            <span>{html ? t.web.printPage.htmlPreview : t.web.printPage.pdfFallback}</span>
           </div>
+        </div>
+      </div>
 
-          <div className="mt-8 grid grid-cols-2 gap-6">
-            <div>
-              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">
-                Rechnung an
-              </p>
-              <p className="text-sm font-medium">{invoice.customer?.name || '—'}</p>
-              {invoice.customer?.address && (
-                <p className="whitespace-pre-line text-sm text-slate-600">
-                  {invoice.customer.address}
-                </p>
-              )}
-              {invoice.customer?.city && (
-                <p className="text-sm text-slate-600">
-                  {[invoice.customer.postalCode, invoice.customer.city].filter(Boolean).join(' ')}
-                </p>
-              )}
-              {invoice.customer?.taxId && (
-                <p className="text-sm text-slate-600">UID: {invoice.customer.taxId}</p>
-              )}
-            </div>
-            <div className="space-y-1 text-sm">
-              <div className="flex justify-between gap-6">
-                <span className="text-slate-500">Rechnungsdatum</span>
-                <span>{formatDate(invoice.issueDate)}</span>
-              </div>
-              <div className="flex justify-between gap-6">
-                <span className="text-slate-500">Fällig am</span>
-                <span>{formatDate(invoice.dueDate)}</span>
-              </div>
-              {invoice.paymentTerms && (
-                <div className="flex justify-between gap-6">
-                  <span className="text-slate-500">Zahlungsbedingungen</span>
-                  <span className="text-right">{invoice.paymentTerms}</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <table className="mt-8 w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-300 text-left text-slate-500">
-                <th className="pb-2 font-medium">Beschreibung</th>
-                <th className="pb-2 text-right font-medium">Menge</th>
-                <th className="pb-2 text-right font-medium">Einheit</th>
-                <th className="pb-2 text-right font-medium">Einzelpreis</th>
-                <th className="pb-2 text-right font-medium">MwSt.</th>
-                <th className="pb-2 text-right font-medium">Gesamt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoice.items.map((it) => (
-                <tr key={it.id} className="border-b border-slate-200">
-                  <td className="py-2">{it.description}</td>
-                  <td className="py-2 text-right">{it.quantity}</td>
-                  <td className="py-2 text-right">{it.unit ?? ''}</td>
-                  <td className="py-2 text-right">{formatMoney(it.unitPrice)}</td>
-                  <td className="py-2 text-right">
-                    {it.taxes && it.taxes.length > 0
-                      ? `${it.taxes.map((t) => t.percent).join(' + ')} %`
-                      : ''}
-                  </td>
-                  <td className="py-2 text-right font-medium">
-                    {formatMoney(it.quantity * it.unitPrice)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="ml-auto mt-4 w-64 space-y-1 text-sm">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Zwischensumme</span>
-              <span>{formatMoney(invoice.subtotal)}</span>
-            </div>
-            {invoice.discountAmount > 0 && (
-              <div className="flex justify-between">
-                <span className="text-slate-500">Rabatt</span>
-                <span>-{formatMoney(invoice.discountAmount)}</span>
-              </div>
-            )}
-            {invoice.taxAmount > 0 && (
-              <div className="flex justify-between">
-                <span className="text-slate-500">Umsatzsteuer</span>
-                <span>{formatMoney(invoice.taxAmount)}</span>
-              </div>
-            )}
-            <div className="flex justify-between border-t border-slate-300 pt-1 text-base font-semibold">
-              <span>Gesamt</span>
-              <span>{formatMoney(invoice.total)}</span>
-            </div>
-          </div>
-
-          {invoice.notes && (
-            <div className="mt-6">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Notizen</p>
-              <p className="whitespace-pre-line text-sm">{invoice.notes}</p>
-            </div>
+      <div className="flex flex-1 items-center justify-center overflow-hidden bg-neutral-900 p-6">
+        <div className="h-full w-full max-w-5xl overflow-hidden rounded-lg border border-neutral-800 bg-white shadow-2xl">
+          {html ? (
+            <iframe
+              title={invoice?.invoiceNumber || t.web.printPage.htmlPreview}
+              srcDoc={html}
+              sandbox=""
+              className="h-full w-full border-0 bg-white"
+            />
+          ) : (
+            <object
+              data={pdfUrl ?? undefined}
+              type="application/pdf"
+              className="h-full w-full border-0"
+              title={fileName}
+            >
+              <iframe
+                ref={iframeRef}
+                src={pdfUrl ?? undefined}
+                className="h-full w-full border-0"
+                title={fileName}
+              />
+            </object>
           )}
         </div>
       </div>

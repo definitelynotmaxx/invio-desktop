@@ -1,23 +1,70 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, FileText, Users, Settings, ChevronUp, Landmark } from 'lucide-react'
+import {
+  LayoutDashboard,
+  FileText,
+  FileCheck2,
+  Users,
+  Settings,
+  ChevronUp,
+  Landmark,
+  Package,
+  LayoutTemplate,
+  ShieldCheck,
+  CalendarDays,
+  Puzzle,
+  type LucideIcon
+} from 'lucide-react'
 import { displayName } from '@/store/configStore'
-import { useAuthStore } from '@/store/authStore'
+import { useAuthStore, useCan } from '@/store/authStore'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/i18n'
+import { usePluginSidebarEntries } from '@/plugins'
 import invioLogo from '@/assets/invio.png'
+
+const PLUGIN_ICONS: Record<string, LucideIcon> = {
+  calendar: CalendarDays,
+  puzzle: Puzzle,
+  file: FileText,
+  list: FileCheck2,
+  settings: Settings,
+  users: Users,
+  products: Package,
+  templates: LayoutTemplate,
+  finances: Landmark,
+  dashboard: LayoutDashboard
+}
 
 export function AppLayout(): React.JSX.Element {
   const authenticated = useAuthStore((s) => s.authenticated)
   const navigate = useNavigate()
   const { t } = useTranslation()
+  const can = useCan()
+  const pluginEntries = usePluginSidebarEntries()
 
-  const navItems = [
-    { to: '/', label: t.nav.dashboard, icon: LayoutDashboard, end: true },
-    { to: '/invoices', label: t.nav.invoices, icon: FileText },
-    { to: '/customers', label: t.nav.customers, icon: Users },
-    { to: '/finances', label: t.nav.finances, icon: Landmark },
-    { to: '/settings', label: t.nav.settings, icon: Settings }
-  ]
+  const navItems: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = []
+  if (can('invoices', 'read')) {
+    navItems.push({ to: '/', label: t.nav.dashboard, icon: LayoutDashboard, end: true })
+    navItems.push({ to: '/invoices', label: t.nav.invoices, icon: FileText })
+  }
+  if (can('quotes', 'read')) {
+    navItems.push({ to: '/quotes', label: t.web.nav.quotes, icon: FileCheck2 })
+  }
+  if (can('customers', 'read')) {
+    navItems.push({ to: '/customers', label: t.nav.customers, icon: Users })
+  }
+  if (can('products', 'read')) {
+    navItems.push({ to: '/products', label: t.web.nav.products, icon: Package })
+  }
+  if (can('templates', 'read')) {
+    navItems.push({ to: '/templates', label: t.web.nav.templates, icon: LayoutTemplate })
+  }
+  if (can('invoices', 'read')) {
+    navItems.push({ to: '/finances', label: t.nav.finances, icon: Landmark })
+  }
+  if (can('users', 'read')) {
+    navItems.push({ to: '/users', label: t.web.nav.users, icon: ShieldCheck })
+  }
+  navItems.push({ to: '/settings', label: t.nav.settings, icon: Settings })
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -55,6 +102,35 @@ export function AppLayout(): React.JSX.Element {
               <span className="truncate">{item.label}</span>
             </NavLink>
           ))}
+
+          {pluginEntries.length > 0 && (
+            <>
+              <div className="my-3 border-t" />
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {t.web.nav.plugins}
+              </p>
+              {pluginEntries.map((entry) => {
+                const Icon = (entry.icon && PLUGIN_ICONS[entry.icon]) || Puzzle
+                return (
+                  <NavLink
+                    key={`${entry.pluginId}:${entry.path}`}
+                    to={entry.path}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                        isActive
+                          ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                          : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+                      )
+                    }
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0" />
+                    <span className="truncate">{entry.label}</span>
+                  </NavLink>
+                )
+              })}
+            </>
+          )}
         </nav>
 
         <div className="border-t px-3 py-3">
