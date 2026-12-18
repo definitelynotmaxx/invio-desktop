@@ -66,10 +66,34 @@ const api = {
       buffer: ArrayBuffer
       filters?: Array<{ name: string; extensions: string[] }>
     }): Promise<{ canceled: boolean; filePath: string | null }> =>
-      ipcRenderer.invoke('dialog:saveBuffer', payload)
+      ipcRenderer.invoke('dialog:saveBuffer', payload),
+    openFile: (payload?: {
+      filters?: Array<{ name: string; extensions: string[] }>
+      maxSizeBytes?: number
+    }): Promise<{
+      canceled: boolean
+      filePath: string | null
+      name?: string
+      base64?: string
+    }> => ipcRenderer.invoke('dialog:openFile', payload)
   },
   shell: {
     openExternal: (url: string): Promise<void> => ipcRenderer.invoke('shell:openExternal', url)
+  },
+  print: {
+    pdf: (buffer: ArrayBuffer): Promise<void> => ipcRenderer.invoke('print:pdf', buffer),
+    html: (payload: { html: string; title?: string }): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke('print:html', payload)
+  },
+  pluginStorage: {
+    get: (args: { pluginId: string; baseUrl: string; key: string }): Promise<{ value: unknown }> =>
+      ipcRenderer.invoke('plugin-storage:get', args),
+    set: (args: { pluginId: string; baseUrl: string; key: string; value: unknown }): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke('plugin-storage:set', args),
+    delete: (args: { pluginId: string; baseUrl: string; key: string }): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke('plugin-storage:delete', args),
+    list: (args: { pluginId: string; baseUrl: string }): Promise<{ keys: string[] }> =>
+      ipcRenderer.invoke('plugin-storage:list', args)
   }
 }
 
