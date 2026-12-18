@@ -21,12 +21,40 @@ To install the app, simply download the latest setup file:
 
 ## ✨ Features
 
-- 🔐 **Secure Authentication**: Connect to your self-hosted Invio instance with credentials & 2FA (TOTP) support.
-- 📄 **Invoice Management**: Create, edit, preview, and print invoices seamlessly.
-- 👥 **Customer Directory**: Manage client profiles, contact details, and view purchase history.
-- 📊 **Financial Insights**: Overview of revenue, open invoices, and financial statistics.
+- 🔐 **Secure Authentication**: Connect to your self-hosted Invio instance with credentials & 2FA (TOTP) support, with credentials encrypted at rest.
+- 📄 **Invoices**: List with status tabs, sort, and search; detail view with publish, mark paid, void, duplicate, credit notes, XML downloads, HTML preview, and email; full create/edit form with next-number preview, per-line tax, rounding, and locale.
+- 🧾 **Quotes**: Manage quotes, accept/decline them, and convert them into invoices.
+- 👥 **Customers**: Directory with search, country/region, and a detail view with per-currency totals and linked documents.
+- 📦 **Product Catalogue**: Products with categories, units, and tax definitions.
+- 🎨 **Templates**: Manage invoice templates, upload ZIP/HTML, preview, install/update from manifest, and set the default.
+- 📊 **Dashboard & Finances**: KPIs, an SVG monthly sales chart, breakdowns by country/weekday/customer/product, and per-currency financial reporting with real tax totals.
+- 🛡️ **Users & Permissions**: User management with a permission grid driven by the server's schema.
+- ⚙️ **Settings**: Desktop (connection, local SMTP, default message), Server (company, branding, localization, payments, GiroCode, tax, numbering, XML, PayPal), and Plugins.
+- 🖨️ **Native Printing**: Print and save PDFs through the OS, with an HTML preview.
+- 🧩 **Plugins**: A build-time add-on system for custom pages, widgets, sections, actions, and event hooks.
+- 🌐 **Full English & German UI** with light/dark/system themes.
 - 🎨 **Modern & Adaptive UI**: Responsive dark/light theme, built with Radix UI and Tailwind CSS.
 - ⚡ **Native Performance**: Powered by Electron, Vite, React 18, and TypeScript for fast startup and fluid performance.
+
+---
+
+## 🧩 Plugins & Add-ons
+
+Invio Desktop can be extended with **build-time plugins** — small folders under `plugins/` that
+are discovered automatically, type-checked with the app, and loaded into an isolated, error-safe
+surface. Plugins can add settings sections, dashboard widgets, invoice and customer detail
+sections/actions, invoice list toolbar/actions, custom pages with their own sidebar entries, and
+event hooks.
+
+A complete, fully-typed reference add-on lives at [`plugins/company-example/`](plugins/company-example/).
+
+- 📖 **Full documentation:** [`docs/wiki/Plugins.md`](docs/wiki/Plugins.md)
+- 🧪 **Reference plugin:** [`plugins/company-example/index.tsx`](plugins/company-example/index.tsx)
+
+Quick loop: **copy → rename → edit → `npm run dev` → enable in Settings → Plugins.**
+
+For a user-facing tour of everything the desktop client offers (and how it maps to the web UI),
+see [`docs/wiki/Web-UI-Feature-Parity.md`](docs/wiki/Web-UI-Feature-Parity.md).
 
 ---
 
