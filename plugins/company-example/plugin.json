@@ -1,0 +1,14 @@
+{
+  "id": "company-example",
+  "name": "Company Example",
+  "version": "1.0.0",
+  "description": "Reference add-on that demonstrates every extension point: settings section, dashboard widget, invoice detail section/action, invoice list toolbar/action, a custom page with CSV export, and event hooks.",
+  "author": "Invio Team",
+  "apiVersion": 1,
+  "permissions": [
+    "invoices:read",
+    "invoices:update",
+    "customers:read",
+    "settings:read"
+  ]
+}

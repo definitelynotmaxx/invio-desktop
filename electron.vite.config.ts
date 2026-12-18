@@ -13,7 +13,14 @@ export default defineConfig({
     resolve: {
       alias: {
         '@renderer': resolve('src/renderer/src'),
-        '@': resolve('src/renderer/src')
+        '@': resolve('src/renderer/src'),
+        '@plugins': resolve('plugins')
+      }
+    },
+    server: {
+      fs: {
+        // Allow Vite to serve plugin sources from the repository-root plugins/ folder
+        allow: [resolve('.')]
       }
     },
     plugins: [react()]
