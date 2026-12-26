@@ -1,19 +1,27 @@
 name: Release
 
-# Baut bei jedem Tag-Push "v*" die Windows-Installer (.exe Setup + Portable)
-# und veröffentlicht sie als GitHub-Release.
-# Manuell startbar über "Run workflow" (dann nur Artifacts, kein Release).
+# Baut die Windows-Installer (.exe Setup + Portable) und veröffentlicht sie als
+# GitHub-Release.
+#   - Push auf "main"  -> Pre-Release mit Tag v<version>-build.<run>  (automatisch)
+#   - Push Tag "v*"    -> reguläres Release (Latest)
+#   - Manuell          -> baut + veröffentlicht (Pre-Release)
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-windows:
+    # Auto-Build-Tags (v*-build.*) werden nicht erneut gebaut -> keine Rekursion.
+    if: github.ref_type == 'branch' || !contains(github.ref_name, '-build.')
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -27,6 +35,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Read package version
+        id: pkg
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Build (main / preload / renderer)
         run: npm run build
@@ -45,9 +58,12 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          # Tag-Push -> der Tag selbst; Branch-Push/Manuell -> generierter Build-Tag.
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}-build.{1}', steps.pkg.outputs.version, github.run_number) }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || format('Invio Desktop {0} (Build {1})', steps.pkg.outputs.version, github.run_number) }}
+          prerelease: ${{ github.ref_type != 'tag' }}
           files: |
             release/*.exe
             release/*.blockmap
