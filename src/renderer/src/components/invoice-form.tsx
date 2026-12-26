@@ -23,6 +23,7 @@ import {
   computePreviewTotals,
   type PreviewInvoice
 } from '@/components/invoice-preview'
+import { InvoicePreviewPanel } from '@/components/invoice-preview-panel'
 import { MoneyInput } from '@/components/money-input'
 import { Loading } from '@/components/loading'
 import { ErrorState } from '@/components/error-state'
@@ -523,7 +524,12 @@ export function InvoiceForm({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setPreviewOpen(true)} disabled={saving}>
+          <Button
+            variant="outline"
+            className="xl:hidden"
+            onClick={() => setPreviewOpen(true)}
+            disabled={saving}
+          >
             <Eye className="h-4 w-4" />
             {t.web.form.preview}
           </Button>
@@ -541,7 +547,7 @@ export function InvoiceForm({
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_340px_480px]">
         <div className="space-y-6">
           <Card>
             <CardHeader>
@@ -938,6 +944,13 @@ export function InvoiceForm({
               </CardContent>
             </Card>
           )}
+        </div>
+
+        {/* Inline-Live-Vorschau, nur ab Breakpoint xl. Unterhalb bleibt Button + Modal. */}
+        <div className="hidden xl:block">
+          <div className="sticky top-6">
+            <InvoicePreviewPanel invoice={preview} />
+          </div>
         </div>
       </div>
 
