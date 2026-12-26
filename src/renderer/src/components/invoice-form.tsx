@@ -689,7 +689,7 @@ export function InvoiceForm({
               <CardTitle className="text-base">{t.web.form.documentDetails}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
                 <div className="grid gap-2">
                   <Label htmlFor="document-number">{t.web.form.invoiceNumber}</Label>
                   <Input
@@ -722,7 +722,7 @@ export function InvoiceForm({
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
                 <div className="grid gap-2">
                   <Label htmlFor="issue-date">{t.web.form.issueDate}</Label>
                   <Input
@@ -763,7 +763,7 @@ export function InvoiceForm({
                 )}
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-1">
                 <div className="grid gap-2">
                   <Label htmlFor="term-days">
                     {isQuoteDoc ? t.web.form.quoteValidityDays : t.web.form.paymentTermsDays}
